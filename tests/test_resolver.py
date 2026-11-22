@@ -72,6 +72,20 @@ def test_future_effective_date_is_upcoming(tmp_path):
     assert r.current == ()
 
 
+def test_null_clause_date_keeps_control_current(tmp_path):
+    root = _copy(tmp_path)
+    reg = root / "registers" / "regulations" / "rbi-out.yaml"
+    text = reg.read_text().replace("    effective_from: 2026-04-10\n", "", 1)
+    text = text.replace("section_ref: null\n", "section_ref: null\n", 1)
+    text += "  - id: RBI-OUT-09\n    title: Future\n    summary: s\n    effective_from: 2099-01-01\n    applies_to: {bank_types: [scb]}\n    verification_status: unverified\n"
+    reg.write_text(text)
+    ctl = root / "controls" / "gov.yaml"
+    ctl.write_text(ctl.read_text().replace("clauses: [RBI-OUT-01]", "clauses: [RBI-OUT-01, RBI-OUT-09]"))
+    r = _run(root)
+    gov1 = next(s for s in r.current if s.control.id == "CTL-GOV-001")
+    assert gov1.effective_from is None
+
+
 def _kms(clause="RBI-SEB-01"):
     return {
         "id": "CTL-KMS-004", "title": "SEBI control", "objective": "o", "domain": "KMS",
@@ -176,6 +190,7 @@ def test_real_example_profile():
     r = resolve(repo, profile)
     assert "CTL-DL-001" in _ids(r.current)
     assert "CTL-PRIV-002" in _ids(r.upcoming)
+    assert {"CTL-CON-002", "CTL-DLC-002"} <= _ids(r.current)
     assert "CTL-KMS-004" not in _ids(r.current + r.upcoming)
     assert "CTL-AUD-003" not in _ids(r.current + r.upcoming)
 

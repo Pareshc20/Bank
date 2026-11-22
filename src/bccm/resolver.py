@@ -129,8 +129,13 @@ def resolve(repo: Repo, profile: Profile) -> ScopedControlSet:
                 clauses.append(cl)
         if not clauses:
             continue
-        dates = [cl.effective_from for cl in clauses if cl.effective_from]
-        eff = c.effective_from or (min(dates) if dates else None)
+        dates = [cl.effective_from for cl in clauses]
+        if c.effective_from:
+            eff = c.effective_from
+        elif any(d is None for d in dates):
+            eff = None  # a clause with no effective date is already in force
+        else:
+            eff = min(dates)
         sc = ScopedControl(
             control=c,
             clauses=tuple(clauses),
