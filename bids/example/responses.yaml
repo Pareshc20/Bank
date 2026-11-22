@@ -1,0 +1,2 @@
+# Example bid overrides: control ID -> response text replacing solution_response.
+responses: {}

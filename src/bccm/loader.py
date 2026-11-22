@@ -185,3 +185,8 @@ def load_profile(path: Path) -> Profile:
         workload_flags=tuple(d["workload_flags"]),
         as_of_date=d["as_of_date"],
     )
+
+
+def load_bid(path: Path) -> dict[str, str]:
+    """Load a bid responses file (control ID -> response text), schema-validated."""
+    return dict(_read(Path(path), "bid_responses")["responses"])

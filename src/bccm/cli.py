@@ -124,3 +124,65 @@ def mark_superseded_cmd(ctx: click.Context, clause: str, by: str) -> None:
         click.echo(f"ERROR {e}")
         ctx.exit(1)
     click.echo(f"{clause} marked superseded by {by}")
+
+
+def _scoped(ctx: click.Context, profile: Path):
+    from .resolver import ResolveConflict, resolve as do_resolve
+
+    try:
+        repo = load_repo(ctx.obj["repo"])
+        return repo, do_resolve(repo, load_profile(profile))
+    except SchemaError as e:
+        click.echo(f"ERROR {e.path} -: {e.message}")
+        ctx.exit(1)
+    except (KeyError, ValueError, ResolveConflict) as e:
+        click.echo(f"ERROR {e.args[0] if isinstance(e, KeyError) else e}")
+        ctx.exit(1)
+
+
+@main.command()
+@click.argument("profile", type=click.Path(exists=True, dir_okay=False, path_type=Path))
+@click.option("-o", "--output", "out", required=True, type=click.Path(dir_okay=False, path_type=Path))
+@click.pass_context
+def workbook(ctx: click.Context, profile: Path, out: Path) -> None:
+    """Write the audit workbook for PROFILE."""
+    from .outputs import write_workbook
+
+    repo, scoped = _scoped(ctx, profile)
+    write_workbook(scoped, repo, out)
+    click.echo(f"wrote {out}")
+
+
+@main.command()
+@click.argument("profile", type=click.Path(exists=True, dir_okay=False, path_type=Path))
+@click.option("-o", "--output", "out", required=True, type=click.Path(dir_okay=False, path_type=Path))
+@click.option("--bid", "bid", type=click.Path(exists=True, file_okay=False, path_type=Path), default=None,
+              help="Bid directory containing responses.yaml.")
+@click.pass_context
+def proposal(ctx: click.Context, profile: Path, out: Path, bid: Path | None) -> None:
+    """Write the proposal section for PROFILE (verified clauses only)."""
+    from .outputs import write_proposal
+
+    repo, scoped = _scoped(ctx, profile)
+    try:
+        write_proposal(scoped, repo, out, bid)
+    except SchemaError as e:
+        click.echo(f"ERROR {e.path} -: {e.message}")
+        ctx.exit(1)
+    click.echo(f"wrote {out}")
+
+
+@main.command()
+@click.option("-o", "--output", "out", required=True, type=click.Path(dir_okay=False, path_type=Path))
+@click.pass_context
+def offering(ctx: click.Context, out: Path) -> None:
+    """Write the offering description."""
+    from .outputs import write_offering
+
+    try:
+        repo = load_repo(ctx.obj["repo"])
+    except SchemaError as e:
+        click.echo(f"ERROR {e.path} -: {e.message}")
+        ctx.exit(1)
+    write_offering(repo, out)
+    click.echo(f"wrote {out}")
