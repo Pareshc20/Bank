@@ -101,7 +101,7 @@ def test_lookalike_host_rejected(tmp_path):
 def test_verified_clause_requires_verifier_and_date(tmp_path):
     root = _copy(tmp_path)
     _sub(_reg(root), "summary: Providers are vetted before onboarding.\n    verification_status: unverified",
-         "summary: Providers are vetted before onboarding.\n    verification_status: verified")
+         "summary: Providers are vetted before onboarding.\n    section_ref: Para 1\n    verification_status: verified")
     errs = _errors(root)
     assert len(errs) == 1
     assert errs[0].subject_id == "RBI-OUT-03"

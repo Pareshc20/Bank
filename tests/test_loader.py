@@ -73,3 +73,33 @@ def test_invalid_profile_raises(tmp_path):
     with pytest.raises(SchemaError) as exc:
         load_profile(f)
     assert exc.value.path == str(f)
+
+
+_OUT03 = "summary: Providers are vetted before onboarding.\n    verification_status: unverified"
+
+
+def _load_with(tmp_path, replacement):
+    dst = tmp_path / "repo"
+    shutil.copytree(MINI, dst)
+    f = dst / "registers" / "regulations" / "rbi-out.yaml"
+    f.write_text(f.read_text().replace(_OUT03, replacement))
+    return load_repo(dst)
+
+
+def test_section_ref_null_rejected_when_verified(tmp_path):
+    with pytest.raises(SchemaError, match="section_ref"):
+        _load_with(tmp_path, "summary: x\n    section_ref: null\n    verification_status: verified")
+
+
+def test_section_ref_missing_rejected_when_verified(tmp_path):
+    with pytest.raises(SchemaError, match="section_ref"):
+        _load_with(tmp_path, "summary: x\n    verification_status: verified")
+
+
+def test_section_ref_null_allowed_when_superseded_or_unverified(tmp_path):
+    _load_with(tmp_path / "a", "summary: x\n    section_ref: null\n    verification_status: superseded")
+    _load_with(tmp_path / "b", "summary: x\n    section_ref: null\n    verification_status: unverified")
+
+
+def test_section_ref_present_allowed_when_verified(tmp_path):
+    _load_with(tmp_path, "summary: x\n    section_ref: Para 3\n    verification_status: verified")
