@@ -159,3 +159,43 @@ def test_offering_counts_match_repo(tmp_path):
     for cloud in ("AWS", "Azure", "GCP", "OCI"):
         assert cloud in text
     assert "raw evidence never leaves the bank's environment" in text
+
+
+def test_effective_date_uses_verified_clauses_only(tmp_path):
+    repo, _ = _mini(tmp_path)
+    dst = tmp_path / "repo"
+    p = dst / "registers" / "regulations" / "rbi-out.yaml"
+    d = yaml.safe_load(p.read_text())
+    for c in d["clauses"]:
+        if c["id"] == "RBI-OUT-02":  # undated, stays unverified
+            c.pop("effective_from", None)
+        if c["id"] == "RBI-OUT-03":
+            c.update(verification_status="verified", verified_by="Counsel", verified_on="2026-11-01",
+                     section_ref="para 9", effective_from="2027-05-13",
+                     applies_to={"bank_types": ["scb"]})
+    p.write_text(yaml.safe_dump(d))
+    cp = dst / "controls" / "gov.yaml"
+    cd = yaml.safe_load(cp.read_text())
+    for c in cd["controls"]:
+        c.pop("effective_from", None)
+    cp.write_text(yaml.safe_dump(cd))
+    repo = load_repo(dst)
+    scoped = resolve(repo, load_profile(dst / "profiles" / "examples" / "scb-aws-payments.yaml"))
+    assert "CTL-GOV-002" in [s.control.id for s in scoped.current]
+    out = tmp_path / "p.docx"
+    write_proposal(scoped, repo, out)
+    doc = Document(out)
+    sections, cur = {}, None
+    for el in doc.element.body.iterchildren():
+        tag = el.tag.split("}")[1]
+        txt = "".join(t.text or "" for t in el.iter() if t.tag.endswith("}t"))
+        if tag == "p" and txt in ("Requirements in force", "Obligations taking effect later",
+                                  "Requirements pending verification"):
+            cur = txt
+            sections[cur] = ""
+        elif cur:
+            sections[cur] += txt
+    assert "CTL-GOV-002" in sections["Obligations taking effect later"]
+    assert "2027-05-13" in sections["Obligations taking effect later"]
+    assert "CTL-GOV-002" not in sections["Requirements in force"]
+    assert "1 current, 0 later" in sections["Requirements pending verification"]

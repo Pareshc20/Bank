@@ -7,12 +7,16 @@ from docx import Document
 
 from ..loader import load_bid
 from ..model import Repo
-from ..resolver import ScopedControl, ScopedControlSet
+from ..resolver import ScopedControl, ScopedControlSet, effective_date
 from .common import NO_CERTIFY, regulation_for, split_text
 
 
 def _verified(s: ScopedControl):
     return [cl for cl in s.clauses if cl.verification_status == "verified"]
+
+
+def _eff(s: ScopedControl):
+    return effective_date(s.control, _verified(s))
 
 
 def _domain_tables(doc, repo, items, bid, with_date):
@@ -38,7 +42,7 @@ def _domain_tables(doc, repo, items, bid, with_date):
             vals = [req, f"{c.id} {c.title}", split_text(c.responsibility),
                     bid.get(c.id, c.solution_response)]
             if with_date:
-                vals.append(s.effective_from or "")
+                vals.append(_eff(s) or "")
             cells = t.add_row().cells
             for i, v in enumerate(vals):
                 cells[i].text = v
@@ -56,8 +60,12 @@ def write_proposal(scoped: ScopedControlSet, repo: Repo, out: Path, bid_dir: Pat
         "This section maps regulatory requirements to controls. " + NO_CERTIFY
     )
 
-    cur = [s for s in scoped.current if _verified(s)]
-    up = [s for s in scoped.upcoming if _verified(s)]
+    asof = scoped.profile.as_of_date
+    cur, up = [], []
+    for s in scoped.current + scoped.upcoming:
+        if _verified(s):
+            e = _eff(s)
+            (cur if e is None or e <= asof else up).append(s)
     doc.add_heading("Requirements in force", level=1)
     if cur:
         _domain_tables(doc, repo, cur, bid, False)
@@ -69,8 +77,9 @@ def write_proposal(scoped: ScopedControlSet, repo: Repo, out: Path, bid_dir: Pat
     else:
         doc.add_paragraph("No verified later obligations are listed at this time.")
 
-    omitted_cur = len(scoped.current) - len(cur)
-    omitted_up = len(scoped.upcoming) - len(up)
+    omitted = [s for s in scoped.current + scoped.upcoming if not _verified(s)]
+    omitted_cur = sum(1 for s in omitted if s in scoped.current)
+    omitted_up = len(omitted) - omitted_cur
     doc.add_heading("Requirements pending verification", level=1)
     doc.add_paragraph(
         f"Controls omitted because their requirements are not yet verified "

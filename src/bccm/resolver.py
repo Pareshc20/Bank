@@ -112,6 +112,16 @@ def _clause_applies(c: Clause, profile: Profile) -> bool:
     return not c.applies_to_activities or bool(set(c.applies_to_activities) & set(profile.activities))
 
 
+def effective_date(control: Control, clauses) -> str | None:
+    """Date a control takes effect given the clauses that back it; None means in force."""
+    if control.effective_from:
+        return control.effective_from
+    dates = [cl.effective_from for cl in clauses]
+    if not dates or any(d is None for d in dates):
+        return None  # a clause with no effective date is already in force
+    return min(dates)
+
+
 def resolve(repo: Repo, profile: Profile) -> ScopedControlSet:
     controls, na = _apply_overlays(repo, profile)
     current: list[ScopedControl] = []
@@ -129,13 +139,7 @@ def resolve(repo: Repo, profile: Profile) -> ScopedControlSet:
                 clauses.append(cl)
         if not clauses:
             continue
-        dates = [cl.effective_from for cl in clauses]
-        if c.effective_from:
-            eff = c.effective_from
-        elif any(d is None for d in dates):
-            eff = None  # a clause with no effective date is already in force
-        else:
-            eff = min(dates)
+        eff = effective_date(c, clauses)
         sc = ScopedControl(
             control=c,
             clauses=tuple(clauses),
