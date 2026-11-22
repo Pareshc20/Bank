@@ -1,4 +1,5 @@
 # Changelog
 
 ## 0.1.0 - 2026-11-22
-- Scaffold, JSON Schemas, models and loader.
+- Initial SCB register and controls, all clauses unverified.
+- Scaffold, JSON Schemas, models and loader; validation, resolver, verification workflow and outputs.

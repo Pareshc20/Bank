@@ -7,6 +7,22 @@ controls, overlays) kept as YAML, validated against JSON Schemas, with generated
     pytest
     bccm --repo . --help
 
+## Quick start
+
+Install, then check the content and scope it to a bank profile:
+
+    pip install -e '.[dev]'
+    bccm validate                                                  # cross-references and content rules
+    bccm resolve profiles/examples/scb-aws-payments.yaml           # counts: current, upcoming, not applicable
+    bccm workbook profiles/examples/scb-aws-payments.yaml -o out/workbook.xlsx
+    bccm proposal profiles/examples/scb-aws-payments.yaml -o out/proposal.docx [--bid bids/NAME]
+    bccm offering -o out/offering.docx
+
+Important: every clause ships `unverified`. Outputs show what is mapped, with its status and
+verification state, and carry the module version and register date. They do not certify
+compliance with any regulation. Proposal outputs list verified clauses only, so a proposal
+stays thin until clauses are verified (see below).
+
 Design: `docs/superpowers/specs/`. Plan: `docs/superpowers/plans/`.
 
 ## Verifying clauses
