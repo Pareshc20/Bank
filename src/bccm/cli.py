@@ -61,3 +61,66 @@ def resolve(ctx: click.Context, profile: Path) -> None:
     for status, items in (("current", result.current), ("upcoming", result.upcoming)):
         for s in items:
             click.echo(f"{s.control.id}  {status}  {s.control.title}")
+
+
+@main.command("verify-report")
+@click.option("--csv", "csv_path", type=click.Path(dir_okay=False, path_type=Path), default=None,
+              help="Also write the report to this CSV file.")
+@click.pass_context
+def verify_report_cmd(ctx: click.Context, csv_path: Path | None) -> None:
+    """List clauses that are not yet verified."""
+    import csv
+
+    from .verify import verify_report
+
+    try:
+        rows = verify_report(load_repo(ctx.obj["repo"]))
+    except SchemaError as e:
+        click.echo(f"ERROR {e.path} -: {e.message}")
+        ctx.exit(1)
+    for r in rows:
+        click.echo(f"{r['clause_id']}  {r['status']}  {r['title']}  cited_by={','.join(r['cited_by'])}")
+    click.echo(f"{len(rows)} clause(s) not verified")
+    if csv_path:
+        fields = ["clause_id", "source_id", "title", "status", "section_ref", "official_url", "cited_by"]
+        with csv_path.open("w", newline="", encoding="utf-8") as fh:
+            w = csv.DictWriter(fh, fieldnames=fields)
+            w.writeheader()
+            for r in rows:
+                w.writerow({**r, "section_ref": r["section_ref"] or "", "cited_by": ";".join(r["cited_by"])})
+
+
+@main.command("mark-verified")
+@click.argument("clause")
+@click.option("--by", required=True, help="Name of the verifier.")
+@click.option("--on", "on", required=True, help="Verification date, YYYY-MM-DD.")
+@click.option("--section-ref", required=True, help="Section reference in the primary source.")
+@click.option("--url", default=None, help="Official URL of the primary source.")
+@click.pass_context
+def mark_verified_cmd(ctx: click.Context, clause: str, by: str, on: str, section_ref: str,
+                      url: str | None) -> None:
+    """Mark CLAUSE verified against its primary source."""
+    from .verify import mark_verified
+
+    try:
+        mark_verified(ctx.obj["repo"], clause, by, on, section_ref, url)
+    except (ValueError, SchemaError) as e:
+        click.echo(f"ERROR {e}")
+        ctx.exit(1)
+    click.echo(f"{clause} marked verified")
+
+
+@main.command("mark-superseded")
+@click.argument("clause")
+@click.option("--by", "by", required=True, help="Clause ID that supersedes CLAUSE.")
+@click.pass_context
+def mark_superseded_cmd(ctx: click.Context, clause: str, by: str) -> None:
+    """Mark CLAUSE superseded by another clause."""
+    from .verify import mark_superseded
+
+    try:
+        mark_superseded(ctx.obj["repo"], clause, by)
+    except (ValueError, SchemaError) as e:
+        click.echo(f"ERROR {e}")
+        ctx.exit(1)
+    click.echo(f"{clause} marked superseded by {by}")
