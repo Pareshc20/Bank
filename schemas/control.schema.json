@@ -1,0 +1,72 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://bccm.local/schemas/control.schema.json",
+  "title": "Controls file",
+  "type": "object",
+  "required": ["controls"],
+  "additionalProperties": false,
+  "properties": {
+    "controls": {
+      "type": "array",
+      "items": {"$ref": "#/$defs/control"}
+    }
+  },
+  "$defs": {
+    "raci": {
+      "type": "array",
+      "items": {"enum": ["R", "A", "C", "I"]},
+      "uniqueItems": true
+    },
+    "control": {
+      "type": "object",
+      "required": [
+        "id", "title", "objective", "domain", "clauses", "responsibility",
+        "automation", "frequency", "evidence_required", "last_reviewed",
+        "severity", "severity_rationale", "severity_approved", "solution_response"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {"type": "string", "pattern": "^CTL-[A-Z]{2,4}-\\d{3}$"},
+        "title": {"type": "string", "minLength": 1},
+        "objective": {"type": "string", "minLength": 1},
+        "domain": {
+          "enum": ["GOV", "DD", "CON", "DL", "IAM", "KMS", "LOG", "INC", "VUL", "NET", "BCP", "EXIT", "CONC", "DLC", "PRIV", "AUD"]
+        },
+        "clauses": {
+          "type": "array",
+          "minItems": 1,
+          "items": {"type": "string", "pattern": "^[A-Z]+(-[A-Z]+)*-\\d{2}$"}
+        },
+        "responsibility": {
+          "type": "object",
+          "required": ["bank", "itsp", "csp"],
+          "additionalProperties": false,
+          "properties": {
+            "bank": {"$ref": "#/$defs/raci"},
+            "itsp": {"$ref": "#/$defs/raci"},
+            "csp": {"$ref": "#/$defs/raci"}
+          }
+        },
+        "automation": {"enum": ["automatable", "partial", "manual"]},
+        "frequency": {"enum": ["continuous", "daily", "monthly", "quarterly", "annual", "event"]},
+        "effective_from": {"type": ["string", "null"], "pattern": "^\\d{4}-\\d{2}-\\d{2}$"},
+        "evidence_required": {"type": "array", "items": {"type": "string"}},
+        "last_reviewed": {"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$"},
+        "severity": {"enum": ["high", "medium", "low"]},
+        "severity_rationale": {"type": "string"},
+        "severity_approved": {"type": "boolean"},
+        "solution_response": {"type": "string"},
+        "applies_when": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "workload_flags": {
+              "type": "array",
+              "items": {"enum": ["payment_data", "personal_data", "critical_system"]}
+            }
+          }
+        }
+      }
+    }
+  }
+}

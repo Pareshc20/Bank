@@ -1,0 +1,23 @@
+source_id: RBI-OUT
+title: Mini outsourcing directions
+issuer: RBI
+circular_no: null
+issue_date: 2025-11-11
+official_url: https://www.rbi.org.in/Scripts/BS_ViewMasDirections.aspx
+clauses:
+  - id: RBI-OUT-01
+    title: Board-approved outsourcing policy
+    section_ref: null
+    effective_from: 2026-04-10
+    summary: The board approves a policy governing IT outsourcing.
+    applies_to: {bank_types: [scb], activities: []}
+    verification_status: unverified
+  - id: RBI-OUT-02
+    title: Materiality assessment
+    summary: Each arrangement is assessed for materiality.
+    applies_to: {bank_types: [scb]}
+    verification_status: unverified
+  - id: RBI-OUT-03
+    title: Provider due diligence
+    summary: Providers are vetted before onboarding.
+    verification_status: unverified

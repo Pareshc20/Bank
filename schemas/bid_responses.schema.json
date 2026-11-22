@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://bccm.local/schemas/bid_responses.schema.json",
+  "title": "Bid responses",
+  "type": "object",
+  "required": ["responses"],
+  "additionalProperties": false,
+  "properties": {
+    "responses": {
+      "type": "object",
+      "propertyNames": {"pattern": "^CTL-[A-Z]{2,4}-\\d{3}$"},
+      "additionalProperties": {"type": "string"}
+    }
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://bccm.local/schemas/profile.schema.json",
+  "title": "Engagement profile",
+  "type": "object",
+  "required": ["bank_name", "bank_type", "activities", "clouds", "in_scope_accounts", "workload_flags", "as_of_date"],
+  "additionalProperties": false,
+  "properties": {
+    "bank_name": {"type": "string", "minLength": 1},
+    "bank_type": {"enum": ["scb", "sfb", "pb", "ucb", "lab", "rrb", "all"]},
+    "activities": {"type": "array", "items": {"type": "string"}},
+    "clouds": {"type": "array", "items": {"enum": ["aws", "azure", "gcp", "oci"]}},
+    "in_scope_accounts": {"type": "array", "items": {"type": "string"}},
+    "workload_flags": {
+      "type": "array",
+      "items": {"enum": ["payment_data", "personal_data", "critical_system"]}
+    },
+    "as_of_date": {"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$"}
+  }
+}

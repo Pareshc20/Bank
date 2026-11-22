@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://bccm.local/schemas/overlay.schema.json",
+  "title": "Overlay file",
+  "type": "object",
+  "required": ["id", "kind"],
+  "additionalProperties": false,
+  "properties": {
+    "id": {"type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"},
+    "kind": {"enum": ["bank-type", "activity"]},
+    "add": {
+      "type": "array",
+      "items": {"$ref": "https://bccm.local/schemas/control.schema.json#/$defs/control"}
+    },
+    "modify": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["control_id", "set"],
+        "additionalProperties": false,
+        "properties": {
+          "control_id": {"type": "string", "pattern": "^CTL-[A-Z]{2,4}-\\d{3}$"},
+          "set": {"type": "object", "minProperties": 1}
+        }
+      }
+    },
+    "not_applicable": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["control_id", "reason", "clause_ref"],
+        "additionalProperties": false,
+        "properties": {
+          "control_id": {"type": "string", "pattern": "^CTL-[A-Z]{2,4}-\\d{3}$"},
+          "reason": {"type": "string", "minLength": 1},
+          "clause_ref": {"type": "string", "minLength": 1}
+        }
+      }
+    }
+  }
+}

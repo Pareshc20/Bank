@@ -1,0 +1,31 @@
+controls:
+  - id: CTL-GOV-001
+    title: Board-approved policy
+    objective: A board-approved policy exists.
+    domain: GOV
+    clauses: [RBI-OUT-01]
+    responsibility: {bank: [A, R], itsp: [], csp: []}
+    automation: manual
+    frequency: annual
+    evidence_required: [Policy document]
+    last_reviewed: 2026-11-22
+    severity: high
+    severity_rationale: Governance baseline.
+    severity_approved: false
+    solution_response: We help draft the policy mapping.
+  - id: CTL-GOV-002
+    title: Materiality assessment
+    objective: Each arrangement is assessed.
+    domain: GOV
+    clauses: [RBI-OUT-02, RBI-OUT-03]
+    responsibility: {bank: [A], itsp: [R], csp: [C]}
+    automation: partial
+    frequency: monthly
+    effective_from: 2026-04-10
+    evidence_required: [Assessment record]
+    last_reviewed: 2026-11-22
+    severity: medium
+    severity_rationale: Drives scoping.
+    severity_approved: false
+    solution_response: We provide an assessment template.
+    applies_when: {workload_flags: [payment_data]}

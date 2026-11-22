@@ -1,0 +1,7 @@
+bank_name: Example Bank
+bank_type: scb
+activities: []
+clouds: [aws]
+in_scope_accounts: ["111111111111"]
+workload_flags: [payment_data, personal_data]
+as_of_date: 2026-11-22

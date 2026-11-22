@@ -1,0 +1,75 @@
+import shutil
+from pathlib import Path
+
+import pytest
+
+from bccm.loader import SchemaError, load_profile, load_repo
+
+MINI = Path(__file__).parent / "fixtures" / "mini_repo"
+
+
+def test_load_mini_repo_counts():
+    repo = load_repo(MINI)
+    assert len(repo.regulations) == 1
+    assert sum(len(r.clauses) for r in repo.regulations) == 3
+    assert len(repo.controls) == 2
+    assert repo.register_date == "2026-11-22"
+    assert set(repo.overlays) == {"scb"}
+
+
+def test_models_and_lookups():
+    repo = load_repo(MINI)
+    c = repo.clause("RBI-OUT-02")
+    assert c.source_id == "RBI-OUT"
+    assert c.applies_to_bank_types == ("scb",)
+    assert repo.clause("RBI-OUT-03").applies_to_bank_types == ()
+    ctl = repo.control("CTL-GOV-002")
+    assert ctl.applies_when_flags == ("payment_data",)
+    assert repo.control("CTL-GOV-001").applies_when_flags == ()
+    assert ctl.responsibility.itsp == ("R",)
+    with pytest.raises(KeyError):
+        repo.clause("NOPE-99")
+    with pytest.raises(KeyError):
+        repo.control("CTL-XX-999")
+
+
+def test_yaml_dates_become_iso_strings():
+    repo = load_repo(MINI)
+    c = repo.clause("RBI-OUT-01")
+    assert c.effective_from == "2026-04-10"
+    assert isinstance(c.effective_from, str)
+    assert repo.control("CTL-GOV-001").last_reviewed == "2026-11-22"
+
+
+def test_schema_error_names_file(tmp_path):
+    root = tmp_path / "repo"
+    shutil.copytree(MINI, root)
+    f = root / "controls" / "gov.yaml"
+    f.write_text(f.read_text().replace("automation: manual", "automation: sometimes", 1))
+    with pytest.raises(SchemaError) as exc:
+        load_repo(root)
+    assert exc.value.path.endswith("gov.yaml")
+    assert "automation" in exc.value.message
+
+
+def test_missing_optional_dirs_are_empty(tmp_path):
+    root = tmp_path / "repo"
+    (root / "registers").mkdir(parents=True)
+    shutil.copy(MINI / "registers" / "REGISTER.yaml", root / "registers")
+    repo = load_repo(root)
+    assert repo.controls == () and repo.regulations == () and repo.overlays == {}
+
+
+def test_load_profile():
+    p = load_profile(MINI / "profiles" / "examples" / "scb-aws-payments.yaml")
+    assert p.bank_type == "scb"
+    assert p.clouds == ("aws",)
+    assert p.as_of_date == "2026-11-22"
+
+
+def test_invalid_profile_raises(tmp_path):
+    f = tmp_path / "p.yaml"
+    f.write_text("bank_name: X\nbank_type: nope\n")
+    with pytest.raises(SchemaError) as exc:
+        load_profile(f)
+    assert exc.value.path == str(f)
