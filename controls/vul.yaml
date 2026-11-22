@@ -1,0 +1,55 @@
+# Seeded; severity not yet approved.
+controls:
+- id: CTL-VUL-001
+  title: CIS benchmark configuration baseline
+  objective: Cloud resources are configured to a recognised benchmark baseline.
+  domain: VUL
+  clauses: [RBI-CSF-04]
+  responsibility:
+    bank: [R, A]
+    itsp: [R]
+    csp: [I]
+  automation: automatable
+  frequency: daily
+  evidence_required: [Benchmark assessment results]
+  last_reviewed: 2026-11-22
+  severity: medium
+  severity_rationale: Misconfiguration is common but the severity varies by finding.
+  severity_approved: false
+  solution_response: The module's checks assess configuration against benchmark-style rules.
+- id: CTL-VUL-002
+  title: Patching of cloud workloads
+  objective: Cloud workloads are patched within defined timelines.
+  domain: VUL
+  clauses: [RBI-ITG-06]
+  responsibility:
+    bank: [R, A]
+    itsp: [R]
+    csp: [I]
+  automation: automatable
+  frequency: daily
+  evidence_required: [Patch compliance report, Exception register]
+  last_reviewed: 2026-11-22
+  severity: high
+  severity_rationale: Unpatched workloads are readily exploited.
+  severity_approved: false
+  solution_response: The module's checks report patch status where agents or inventory services are in
+    place.
+- id: CTL-VUL-003
+  title: VAPT performed and findings closed
+  objective: Vulnerability assessment and penetration testing are performed and findings tracked to closure.
+  domain: VUL
+  clauses: [RBI-ITG-10]
+  responsibility:
+    bank: [R, A]
+    itsp: [I]
+    csp: [I]
+  automation: manual
+  frequency: annual
+  evidence_required: [VAPT report, Closure tracker]
+  last_reviewed: 2026-11-22
+  severity: high
+  severity_rationale: Testing is the main way of finding what automated checks miss.
+  severity_approved: false
+  solution_response: We provide scoping input for cloud-focused testing; testing and closure are for the
+    bank.

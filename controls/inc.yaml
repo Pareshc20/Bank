@@ -1,0 +1,75 @@
+# Seeded; severity not yet approved.
+controls:
+- id: CTL-INC-001
+  title: Security alerting configured
+  objective: Alerting is configured for key security events in the cloud estate.
+  domain: INC
+  clauses: [RBI-CSF-02, RBI-ITG-05]
+  responsibility:
+    bank: [R, A]
+    itsp: [R]
+    csp: [I]
+  automation: automatable
+  frequency: daily
+  evidence_required: [Alert rule inventory, Check results]
+  last_reviewed: 2026-11-22
+  severity: high
+  severity_rationale: Without alerts, detection depends on chance.
+  severity_approved: false
+  solution_response: The module's checks verify that baseline alert rules exist.
+- id: CTL-INC-002
+  title: Incident reporting to RBI and CERT-In within deadlines
+  objective: Incidents are reported to the regulator and to CERT-In within the required deadlines, and
+    the provider reports to the bank in time.
+  domain: INC
+  clauses: [RBI-CSF-03, CERTIN-01, RBI-OUT-11]
+  responsibility:
+    bank: [R, A]
+    itsp: [R]
+    csp: [I]
+  automation: partial
+  frequency: event
+  evidence_required: [Incident reporting procedure, Reporting timeline records]
+  last_reviewed: 2026-11-22
+  severity: high
+  severity_rationale: Deadlines are short and missed reports are visible to regulators.
+  severity_approved: false
+  solution_response: We help set up the reporting procedure and timeline tracking; the bank files the
+    reports.
+- id: CTL-INC-003
+  title: Designated CERT-In point of contact
+  objective: A point of contact for CERT-In is designated and kept current.
+  domain: INC
+  clauses: [CERTIN-04]
+  responsibility:
+    bank: [R, A]
+    itsp: [I]
+    csp: [I]
+  automation: manual
+  frequency: annual
+  evidence_required: [Designation record]
+  last_reviewed: 2026-11-22
+  severity: low
+  severity_rationale: Low effort and low standalone impact, but needed for reporting.
+  severity_approved: false
+  solution_response: We include the contact in the incident procedure template.
+- id: CTL-INC-004
+  title: Personal data breach notification
+  objective: A process exists to notify the Board and affected data principals of personal data breaches.
+  domain: INC
+  clauses: [DPDP-02]
+  responsibility:
+    bank: [R, A]
+    itsp: [R]
+    csp: [I]
+  automation: manual
+  frequency: event
+  evidence_required: [Breach notification procedure, Notification templates]
+  last_reviewed: 2026-11-22
+  severity: high
+  severity_rationale: Notification duties are time-sensitive and carry penalties.
+  severity_approved: false
+  solution_response: We help draft the technical breach assessment steps; notifications are issued by
+    the bank.
+  applies_when:
+    workload_flags: [personal_data]

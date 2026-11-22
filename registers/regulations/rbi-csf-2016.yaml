@@ -1,0 +1,48 @@
+# Seeded unverified - clause mapping to be verified against the primary source.
+source_id: RBI-CSF
+title: Cyber Security Framework in Banks, 2016
+issuer: RBI
+circular_no: null
+issue_date: null
+official_url: https://www.rbi.org.in/Scripts/NotificationUser.aspx
+clauses:
+- id: RBI-CSF-01
+  title: Board-approved cyber security policy
+  section_ref: null
+  summary: The board approves a cyber security policy distinct from the general IT policy.
+  applies_to:
+    bank_types: [scb]
+    activities: []
+  verification_status: unverified
+  verified_by: null
+  verified_on: null
+- id: RBI-CSF-02
+  title: Cyber security operations centre
+  section_ref: null
+  summary: The bank operates or has access to a security operations centre for continuous monitoring.
+  applies_to:
+    bank_types: [scb]
+    activities: []
+  verification_status: unverified
+  verified_by: null
+  verified_on: null
+- id: RBI-CSF-03
+  title: Cyber incident reporting to RBI
+  section_ref: null
+  summary: Cyber incidents are reported to the regulator in the prescribed manner.
+  applies_to:
+    bank_types: [scb]
+    activities: []
+  verification_status: unverified
+  verified_by: null
+  verified_on: null
+- id: RBI-CSF-04
+  title: Baseline cyber security controls
+  section_ref: null
+  summary: The bank implements the baseline set of preventive and detective cyber security controls.
+  applies_to:
+    bank_types: [scb]
+    activities: []
+  verification_status: unverified
+  verified_by: null
+  verified_on: null

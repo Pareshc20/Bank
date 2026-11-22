@@ -1,0 +1,49 @@
+# Seeded unverified - clause mapping to be verified against the primary source.
+source_id: SEBI-CSCRF
+title: SEBI Cybersecurity and Cyber Resilience Framework, 2024 (including cloud framework annex)
+issuer: SEBI
+circular_no: null
+issue_date: null
+official_url: https://www.sebi.gov.in/legal/circulars
+clauses:
+- id: SEBI-CSCRF-01
+  title: Regulated entity remains responsible for cloud compliance
+  section_ref: null
+  summary: The regulated entity stays responsible for compliance for outsourced and cloud-hosted services.
+  applies_to:
+    bank_types: [all]
+    activities: [sebi-qualified-re]
+  verification_status: unverified
+  verified_by: null
+  verified_on: null
+- id: SEBI-CSCRF-02
+  title: Cloud data localisation
+  section_ref: null
+  summary: Data hosted on cloud is kept within India as the framework requires.
+  applies_to:
+    bank_types: [all]
+    activities: [sebi-qualified-re]
+  verification_status: unverified
+  verified_by: null
+  verified_on: null
+- id: SEBI-CSCRF-03
+  title: Dedicated HSM for MIIs and Qualified REs
+  section_ref: null
+  summary: Market infrastructure institutions and qualified regulated entities use dedicated hardware
+    security modules for key custody.
+  applies_to:
+    bank_types: [all]
+    activities: [sebi-qualified-re]
+  verification_status: unverified
+  verified_by: null
+  verified_on: null
+- id: SEBI-CSCRF-04
+  title: Risk evaluation before hosting critical applications
+  section_ref: null
+  summary: A risk evaluation is carried out before critical applications are hosted on cloud.
+  applies_to:
+    bank_types: [all]
+    activities: [sebi-qualified-re]
+  verification_status: unverified
+  verified_by: null
+  verified_on: null

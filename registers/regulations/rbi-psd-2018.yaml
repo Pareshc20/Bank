@@ -1,0 +1,29 @@
+# Seeded unverified - clause mapping to be verified against the primary source.
+source_id: RBI-PSD
+title: Storage of Payment System Data, 2018
+issuer: RBI
+circular_no: null
+issue_date: null
+official_url: https://www.rbi.org.in/Scripts/NotificationUser.aspx
+clauses:
+- id: RBI-PSD-01
+  title: Payment system data stored only in India
+  section_ref: null
+  summary: Data relating to payment systems is stored only in systems located in India.
+  applies_to:
+    bank_types: [scb]
+    activities: []
+  verification_status: unverified
+  verified_by: null
+  verified_on: null
+- id: RBI-PSD-02
+  title: Offshore processing returned and deleted
+  section_ref: null
+  summary: Where processing happens abroad, the data is brought back to India and deleted abroad within
+    the timeline set out in the regulator's FAQs.
+  applies_to:
+    bank_types: [scb]
+    activities: []
+  verification_status: unverified
+  verified_by: null
+  verified_on: null

@@ -1,0 +1,73 @@
+# Seeded; severity not yet approved.
+controls:
+- id: CTL-GOV-001
+  title: Board-approved IT outsourcing and cloud policy
+  objective: The board has approved a current policy governing IT outsourcing and cloud use.
+  domain: GOV
+  clauses: [RBI-OUT-01, RBI-ITG-01]
+  responsibility:
+    bank: [R, A]
+    itsp: [I]
+    csp: [I]
+  automation: manual
+  frequency: annual
+  evidence_required: [Board-approved policy, Board or committee minutes]
+  last_reviewed: 2026-11-22
+  severity: high
+  severity_rationale: Without board ownership, every downstream outsourcing decision lacks authority.
+  severity_approved: false
+  solution_response: We provide a policy outline mapped to the register clauses for the bank to adapt
+    and take to its board.
+- id: CTL-GOV-002
+  title: Materiality assessment of each cloud arrangement
+  objective: Each cloud arrangement is assessed for materiality and the result drives the level of oversight.
+  domain: GOV
+  clauses: [RBI-OUT-02]
+  responsibility:
+    bank: [R, A]
+    itsp: [I]
+    csp: [I]
+  automation: manual
+  frequency: annual
+  evidence_required: [Materiality assessment record per arrangement]
+  last_reviewed: 2026-11-22
+  severity: high
+  severity_rationale: Materiality determines which other obligations apply to an arrangement.
+  severity_approved: false
+  solution_response: We supply an assessment template and record the outcome against the engagement profile.
+- id: CTL-GOV-003
+  title: Risk assessment before cloud adoption
+  objective: A documented risk assessment is completed before a workload is moved to cloud.
+  domain: GOV
+  clauses: [RBI-ITG-03, SEBI-CSCRF-04]
+  responsibility:
+    bank: [R, A]
+    itsp: [R]
+    csp: [I]
+  automation: manual
+  frequency: annual
+  evidence_required: [Pre-adoption risk assessment, Risk acceptance sign-off]
+  last_reviewed: 2026-11-22
+  severity: high
+  severity_rationale: Adopting cloud without a prior risk assessment leaves risks unowned and untreated.
+  severity_approved: false
+  solution_response: We contribute technical input to the assessment, including architecture and shared-responsibility
+    analysis.
+- id: CTL-GOV-004
+  title: Board-approved cyber security policy
+  objective: The board has approved a cyber security policy that covers cloud environments.
+  domain: GOV
+  clauses: [RBI-CSF-01]
+  responsibility:
+    bank: [R, A]
+    itsp: [I]
+    csp: [I]
+  automation: manual
+  frequency: annual
+  evidence_required: [Board-approved cyber security policy]
+  last_reviewed: 2026-11-22
+  severity: high
+  severity_rationale: The policy sets the baseline against which cyber controls are judged.
+  severity_approved: false
+  solution_response: We map the policy topics to the controls in this module so gaps against the cloud
+    estate are visible.

@@ -1,0 +1,56 @@
+# Seeded; severity not yet approved.
+controls:
+- id: CTL-AUD-001
+  title: Annual IS audit covering cloud
+  objective: An annual information systems audit includes the cloud estate.
+  domain: AUD
+  clauses: [RBI-ITG-09]
+  responsibility:
+    bank: [R, A]
+    itsp: [I]
+    csp: [I]
+  automation: manual
+  frequency: annual
+  evidence_required: [IS audit report, Management responses]
+  last_reviewed: 2026-11-22
+  severity: high
+  severity_rationale: Independent assurance is a core governance mechanism.
+  severity_approved: false
+  solution_response: We provide a cloud-scope description and control evidence to support the auditor.
+- id: CTL-AUD-002
+  title: RBI inspection evidence pack maintained
+  objective: An evidence pack is maintained so that regulator inspection requests can be answered promptly.
+  domain: AUD
+  clauses: [RBI-OUT-05]
+  responsibility:
+    bank: [R, A]
+    itsp: [R]
+    csp: [I]
+  automation: manual
+  frequency: annual
+  evidence_required: [Evidence pack index, Latest pack]
+  last_reviewed: 2026-11-22
+  severity: high
+  severity_rationale: Readiness reduces the risk of inspection findings arising from missing evidence.
+  severity_approved: false
+  solution_response: The module's outputs assemble evidence listings into a pack for the bank's review.
+- id: CTL-AUD-003
+  title: CII obligations met where systems notified
+  objective: Where systems are notified as protected or critical information infrastructure, the additional
+    obligations are met.
+  domain: AUD
+  clauses: [ITACT-02]
+  responsibility:
+    bank: [R, A]
+    itsp: [I]
+    csp: [I]
+  automation: manual
+  frequency: annual
+  evidence_required: [Notification status, Obligation tracker]
+  last_reviewed: 2026-11-22
+  severity: medium
+  severity_rationale: Applies only where notified, in which case obligations are specific.
+  severity_approved: false
+  solution_response: We help identify whether in-scope systems are notified and track the extra obligations.
+  applies_when:
+    workload_flags: [critical_system]

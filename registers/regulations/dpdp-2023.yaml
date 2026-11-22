@@ -1,0 +1,76 @@
+# Seeded unverified - clause mapping to be verified against the primary source.
+source_id: DPDP
+title: Digital Personal Data Protection Act, 2023 and Rules, 2025
+issuer: Parliament
+circular_no: null
+issue_date: null
+official_url: https://www.meity.gov.in/
+clauses:
+- id: DPDP-01
+  title: Reasonable security safeguards
+  section_ref: null
+  effective_from: 2027-05-13
+  summary: The bank, as data fiduciary, protects personal data with reasonable security safeguards.
+  applies_to:
+    bank_types: [scb]
+    activities: []
+  verification_status: unverified
+  verified_by: null
+  verified_on: null
+- id: DPDP-02
+  title: Breach notification
+  section_ref: null
+  effective_from: 2027-05-13
+  summary: Personal data breaches are notified to the Data Protection Board and to affected data principals.
+  applies_to:
+    bank_types: [scb]
+    activities: []
+  verification_status: unverified
+  verified_by: null
+  verified_on: null
+- id: DPDP-03
+  title: Processor engaged under contract
+  section_ref: null
+  effective_from: 2027-05-13
+  summary: A data processor is engaged only under a valid contract that binds it to the fiduciary's obligations.
+  applies_to:
+    bank_types: [scb]
+    activities: []
+  verification_status: unverified
+  verified_by: null
+  verified_on: null
+- id: DPDP-04
+  title: Notice and consent
+  section_ref: null
+  effective_from: 2027-05-13
+  summary: Personal data is processed on the basis of clear notice and valid consent, or another permitted
+    ground.
+  applies_to:
+    bank_types: [scb]
+    activities: []
+  verification_status: unverified
+  verified_by: null
+  verified_on: null
+- id: DPDP-05
+  title: Retention and erasure
+  section_ref: null
+  effective_from: 2027-05-13
+  summary: Personal data is erased once its purpose is served and retention is no longer needed.
+  applies_to:
+    bank_types: [scb]
+    activities: []
+  verification_status: unverified
+  verified_by: null
+  verified_on: null
+- id: DPDP-06
+  title: Significant Data Fiduciary DPIA and audit
+  section_ref: null
+  effective_from: 2027-05-13
+  summary: A Significant Data Fiduciary performs data protection impact assessments and periodic independent
+    audits.
+  applies_to:
+    bank_types: [scb]
+    activities: []
+  verification_status: unverified
+  verified_by: null
+  verified_on: null

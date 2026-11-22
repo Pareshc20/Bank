@@ -1,0 +1,53 @@
+# Seeded; severity not yet approved.
+controls:
+- id: CTL-NET-001
+  title: No unintended public exposure
+  objective: No in-scope resource is exposed to the internet unless explicitly approved.
+  domain: NET
+  clauses: [RBI-CSF-04]
+  responsibility:
+    bank: [R, A]
+    itsp: [R]
+    csp: [I]
+  automation: automatable
+  frequency: daily
+  evidence_required: [Exposure scan results, Approved exception list]
+  last_reviewed: 2026-11-22
+  severity: high
+  severity_rationale: Public exposure of data stores and admin ports is a frequent root cause of breaches.
+  severity_approved: false
+  solution_response: The module's checks flag public storage, open admin ports and public endpoints.
+- id: CTL-NET-002
+  title: Network segmentation and private endpoints
+  objective: Workloads are segmented and use private connectivity to cloud services where practical.
+  domain: NET
+  clauses: [RBI-CSF-04]
+  responsibility:
+    bank: [R, A]
+    itsp: [R]
+    csp: [I]
+  automation: automatable
+  frequency: daily
+  evidence_required: [Network architecture, Check results]
+  last_reviewed: 2026-11-22
+  severity: medium
+  severity_rationale: Segmentation limits lateral movement but gaps are typically less direct than exposure.
+  severity_approved: false
+  solution_response: The module's checks report flat networks and services reached over public endpoints.
+- id: CTL-NET-003
+  title: WAF and DDoS protection on internet-facing services
+  objective: Internet-facing services are fronted by web application firewall and DDoS protection.
+  domain: NET
+  clauses: [RBI-CSF-04]
+  responsibility:
+    bank: [R, A]
+    itsp: [R]
+    csp: [I]
+  automation: automatable
+  frequency: daily
+  evidence_required: [WAF and DDoS configuration, Check results]
+  last_reviewed: 2026-11-22
+  severity: medium
+  severity_rationale: Protects availability and application security for exposed services.
+  severity_approved: false
+  solution_response: The module's checks identify internet-facing services without these protections.

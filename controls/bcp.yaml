@@ -1,0 +1,54 @@
+# Seeded; severity not yet approved.
+controls:
+- id: CTL-BCP-001
+  title: DR site in India with defined RTO/RPO
+  objective: A disaster recovery location in India exists with defined recovery time and recovery point
+    objectives.
+  domain: BCP
+  clauses: [RBI-ITG-07, RBI-OUT-10]
+  responsibility:
+    bank: [R, A]
+    itsp: [R]
+    csp: [I]
+  automation: partial
+  frequency: monthly
+  evidence_required: [DR architecture, Documented RTO and RPO]
+  last_reviewed: 2026-11-22
+  severity: high
+  severity_rationale: Recovery capability underpins resilience of critical services.
+  severity_approved: false
+  solution_response: We check DR region configuration; the objectives are set by the bank.
+- id: CTL-BCP-002
+  title: Backup configuration and restore tested
+  objective: Backups are configured for in-scope data and restores are tested.
+  domain: BCP
+  clauses: [RBI-ITG-07]
+  responsibility:
+    bank: [R, A]
+    itsp: [R]
+    csp: [I]
+  automation: partial
+  frequency: monthly
+  evidence_required: [Backup configuration report, Restore test records]
+  last_reviewed: 2026-11-22
+  severity: high
+  severity_rationale: An untested backup is not a reliable recovery path.
+  severity_approved: false
+  solution_response: We check backup configuration; restore tests are performed with the bank.
+- id: CTL-BCP-003
+  title: DR drills performed
+  objective: Disaster recovery drills are performed on a schedule and results recorded.
+  domain: BCP
+  clauses: [RBI-ITG-07]
+  responsibility:
+    bank: [R, A]
+    itsp: [I]
+    csp: [I]
+  automation: manual
+  frequency: annual
+  evidence_required: [Drill reports, Remediation tracker]
+  last_reviewed: 2026-11-22
+  severity: high
+  severity_rationale: Drills show whether plans work in practice.
+  severity_approved: false
+  solution_response: We can support drill planning; execution and sign-off belong to the bank.

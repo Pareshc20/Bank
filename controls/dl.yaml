@@ -1,0 +1,81 @@
+# Seeded; severity not yet approved.
+controls:
+- id: CTL-DL-001
+  title: In-scope data only in Indian regions
+  objective: In-scope data and the services processing it are located only in Indian cloud regions.
+  domain: DL
+  clauses: [RBI-PSD-01, SEBI-CSCRF-02]
+  responsibility:
+    bank: [R, A]
+    itsp: [R]
+    csp: [R]
+  automation: automatable
+  frequency: daily
+  evidence_required: [Resource inventory by region, Automated region check results]
+  last_reviewed: 2026-11-22
+  severity: high
+  severity_rationale: Data held outside India is a direct breach of the localisation requirement.
+  severity_approved: false
+  solution_response: The module's checks list in-scope resources by region and flag any outside India;
+    the bank reviews the findings.
+  applies_when:
+    workload_flags: [payment_data]
+- id: CTL-DL-002
+  title: Region guardrails enforced at organisation level
+  objective: Organisation-level policy prevents creation of in-scope resources outside permitted regions.
+  domain: DL
+  clauses: [RBI-PSD-01]
+  responsibility:
+    bank: [R, A]
+    itsp: [R]
+    csp: [I]
+  automation: automatable
+  frequency: daily
+  evidence_required: [Organisation policy configuration, Check results]
+  last_reviewed: 2026-11-22
+  severity: high
+  severity_rationale: Preventive guardrails stop violations before data is placed offshore.
+  severity_approved: false
+  solution_response: We check for the presence of region-restricting guardrails and report where they
+    are missing.
+  applies_when:
+    workload_flags: [payment_data]
+- id: CTL-DL-003
+  title: Backups, replicas and DR copies only in India
+  objective: Backups, replicas and disaster recovery copies of in-scope data are held only in India.
+  domain: DL
+  clauses: [RBI-PSD-01]
+  responsibility:
+    bank: [R, A]
+    itsp: [R]
+    csp: [I]
+  automation: automatable
+  frequency: daily
+  evidence_required: [Backup and replication configuration, Check results]
+  last_reviewed: 2026-11-22
+  severity: high
+  severity_rationale: Secondary copies are the most common route for data to leave permitted regions unnoticed.
+  severity_approved: false
+  solution_response: The module's checks inspect backup, replication and DR settings for target regions.
+  applies_when:
+    workload_flags: [payment_data]
+- id: CTL-DL-004
+  title: Offshore processing returned and deleted per timeline
+  objective: Any processing performed abroad is followed by return of the data to India and deletion abroad
+    within the permitted timeline.
+  domain: DL
+  clauses: [RBI-PSD-02]
+  responsibility:
+    bank: [R, A]
+    itsp: [I]
+    csp: [I]
+  automation: manual
+  frequency: annual
+  evidence_required: [Offshore processing log, Deletion confirmations]
+  last_reviewed: 2026-11-22
+  severity: medium
+  severity_rationale: Applies only to defined exceptions, but the timeline is strict where it does apply.
+  severity_approved: false
+  solution_response: We document the process and keep a register of exceptions; the bank owns the confirmations.
+  applies_when:
+    workload_flags: [payment_data]

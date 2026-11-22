@@ -1,0 +1,139 @@
+# Seeded unverified - clause mapping to be verified against the primary source.
+source_id: RBI-OUT
+title: Commercial Banks - Managing Risks in Outsourcing Directions, 2025
+issuer: RBI
+circular_no: null
+issue_date: 2025-11-28
+official_url: https://www.rbi.org.in/Scripts/BS_ViewMasDirections.aspx
+clauses:
+- id: RBI-OUT-01
+  title: Board-approved IT outsourcing policy
+  section_ref: null
+  summary: The board approves and periodically reviews a policy governing outsourcing of IT and cloud
+    services.
+  applies_to:
+    bank_types: [scb]
+    activities: []
+  verification_status: unverified
+  verified_by: null
+  verified_on: null
+- id: RBI-OUT-02
+  title: Materiality assessment
+  section_ref: null
+  summary: Each outsourcing arrangement is assessed for materiality so that oversight is proportionate
+    to its risk.
+  applies_to:
+    bank_types: [scb]
+    activities: []
+  verification_status: unverified
+  verified_by: null
+  verified_on: null
+- id: RBI-OUT-03
+  title: Service provider due diligence
+  section_ref: null
+  summary: The bank vets a cloud service provider's capability, controls and standing before and during
+    the engagement.
+  applies_to:
+    bank_types: [scb]
+    activities: []
+  verification_status: unverified
+  verified_by: null
+  verified_on: null
+- id: RBI-OUT-04
+  title: Contract minimum terms
+  section_ref: null
+  summary: Outsourcing contracts carry a minimum set of terms covering scope, data ownership, security,
+    breach notice and governing law.
+  applies_to:
+    bank_types: [scb]
+    activities: []
+  verification_status: unverified
+  verified_by: null
+  verified_on: null
+- id: RBI-OUT-05
+  title: Audit and inspection rights
+  section_ref: null
+  summary: The bank and the regulator retain the right to audit and inspect the provider and its subcontractors.
+  applies_to:
+    bank_types: [scb]
+    activities: []
+  verification_status: unverified
+  verified_by: null
+  verified_on: null
+- id: RBI-OUT-06
+  title: Subcontracting controls
+  section_ref: null
+  summary: Use of subcontractors by the provider is controlled, with the bank's visibility and approval.
+  applies_to:
+    bank_types: [scb]
+    activities: []
+  verification_status: unverified
+  verified_by: null
+  verified_on: null
+- id: RBI-OUT-07
+  title: Concentration risk
+  section_ref: null
+  summary: The bank assesses and manages risk arising from reliance on a single provider or a small set
+    of providers.
+  applies_to:
+    bank_types: [scb]
+    activities: []
+  verification_status: unverified
+  verified_by: null
+  verified_on: null
+- id: RBI-OUT-08
+  title: Data lifecycle including deletion
+  section_ref: null
+  summary: Bank data is governed through its lifecycle at the provider, including return and verified
+    deletion.
+  applies_to:
+    bank_types: [scb]
+    activities: []
+  verification_status: unverified
+  verified_by: null
+  verified_on: null
+- id: RBI-OUT-09
+  title: Identity and access management agreed with provider
+  section_ref: null
+  summary: Access to outsourced environments is governed by identity and access arrangements agreed with
+    the provider.
+  applies_to:
+    bank_types: [scb]
+    activities: []
+  verification_status: unverified
+  verified_by: null
+  verified_on: null
+- id: RBI-OUT-10
+  title: BCP and exit strategy
+  section_ref: null
+  summary: The bank maintains business continuity arrangements and a workable exit strategy for outsourced
+    services.
+  applies_to:
+    bank_types: [scb]
+    activities: []
+  verification_status: unverified
+  verified_by: null
+  verified_on: null
+- id: RBI-OUT-11
+  title: Incident reporting by provider
+  section_ref: null
+  summary: The provider must report incidents to the bank promptly so the bank can meet its own reporting
+    duties.
+  applies_to:
+    bank_types: [scb]
+    activities: []
+  verification_status: unverified
+  verified_by: null
+  verified_on: null
+- id: RBI-OUT-12
+  title: Existing contracts brought into line
+  section_ref: null
+  effective_from: 2026-04-10
+  summary: Existing outsourcing contracts are made consistent with the directions at renewal or by the
+    stated cut-off date.
+  applies_to:
+    bank_types: [scb]
+    activities: []
+  verification_status: unverified
+  verified_by: null
+  verified_on: null

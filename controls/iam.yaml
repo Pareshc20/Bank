@@ -1,0 +1,90 @@
+# Seeded; severity not yet approved.
+controls:
+- id: CTL-IAM-001
+  title: MFA for all human cloud users
+  objective: All human users of cloud consoles and APIs authenticate with multi-factor authentication.
+  domain: IAM
+  clauses: [RBI-ITG-04, RBI-OUT-09]
+  responsibility:
+    bank: [R, A]
+    itsp: [R]
+    csp: [I]
+  automation: automatable
+  frequency: daily
+  evidence_required: [User and MFA status report, Check results]
+  last_reviewed: 2026-11-22
+  severity: high
+  severity_rationale: Single-factor human access is a leading cause of account compromise.
+  severity_approved: false
+  solution_response: The module's checks report human identities without MFA so they can be remediated.
+- id: CTL-IAM-002
+  title: Least privilege and no wildcard admin grants
+  objective: Permissions follow least privilege and no identity holds unrestricted administrative grants
+    without justification.
+  domain: IAM
+  clauses: [RBI-ITG-04]
+  responsibility:
+    bank: [R, A]
+    itsp: [R]
+    csp: [I]
+  automation: automatable
+  frequency: daily
+  evidence_required: [Policy and role analysis, Exception register]
+  last_reviewed: 2026-11-22
+  severity: high
+  severity_rationale: Excess privilege magnifies the impact of any credential compromise.
+  severity_approved: false
+  solution_response: The module's checks flag wildcard and over-broad grants for review.
+- id: CTL-IAM-003
+  title: Root / break-glass accounts controlled and monitored
+  objective: Root and break-glass accounts are protected, rarely used and their use is monitored.
+  domain: IAM
+  clauses: [RBI-ITG-04]
+  responsibility:
+    bank: [R, A]
+    itsp: [R]
+    csp: [I]
+  automation: automatable
+  frequency: daily
+  evidence_required: [Root account configuration report, Usage alerts or logs]
+  last_reviewed: 2026-11-22
+  severity: high
+  severity_rationale: These accounts bypass normal controls and carry the highest impact.
+  severity_approved: false
+  solution_response: The module's checks inspect root account protection and usage monitoring.
+- id: CTL-IAM-004
+  title: Periodic access reviews
+  objective: Access rights are reviewed periodically and unneeded access is removed.
+  domain: IAM
+  clauses: [RBI-ITG-04]
+  responsibility:
+    bank: [R, A]
+    itsp: [I]
+    csp: [I]
+  automation: partial
+  frequency: monthly
+  evidence_required: [Access review records, Removal tickets]
+  last_reviewed: 2026-11-22
+  severity: medium
+  severity_rationale: Access drifts over time; reviews are the corrective control.
+  severity_approved: false
+  solution_response: We can produce access listings to support the review; the bank's owners make the
+    decisions.
+- id: CTL-IAM-005
+  title: Joiner/mover/leaver deprovisioning
+  objective: Access is granted, changed and removed promptly as staff join, move or leave.
+  domain: IAM
+  clauses: [RBI-ITG-04]
+  responsibility:
+    bank: [R, A]
+    itsp: [R]
+    csp: [I]
+  automation: partial
+  frequency: monthly
+  evidence_required: [Leaver samples, Provisioning workflow evidence]
+  last_reviewed: 2026-11-22
+  severity: medium
+  severity_rationale: Stale accounts of leavers are a common route to misuse.
+  severity_approved: false
+  solution_response: We check for dormant identities in the cloud; the HR-linked process sits with the
+    bank.

@@ -1,0 +1,36 @@
+# Seeded; severity not yet approved.
+controls:
+- id: CTL-DLC-001
+  title: Data classification and discovery
+  objective: Data in cloud environments is classified and sensitive data stores are discovered.
+  domain: DLC
+  clauses: [RBI-OUT-08]
+  responsibility:
+    bank: [R, A]
+    itsp: [R]
+    csp: [I]
+  automation: partial
+  frequency: monthly
+  evidence_required: [Classification scheme, Discovery results]
+  last_reviewed: 2026-11-22
+  severity: medium
+  severity_rationale: Classification determines which other controls apply to a data set.
+  severity_approved: false
+  solution_response: We can run discovery tooling where available; classification decisions are the bank's.
+- id: CTL-DLC-002
+  title: Retention and secure deletion
+  objective: Retention periods are defined and data is securely deleted when they expire.
+  domain: DLC
+  clauses: [RBI-OUT-08, DPDP-05]
+  responsibility:
+    bank: [R, A]
+    itsp: [R]
+    csp: [I]
+  automation: partial
+  frequency: monthly
+  evidence_required: [Retention schedule, Deletion records]
+  last_reviewed: 2026-11-22
+  severity: medium
+  severity_rationale: Over-retention increases exposure and conflicts with erasure duties.
+  severity_approved: false
+  solution_response: We check lifecycle and deletion settings on storage; schedules are set by the bank.

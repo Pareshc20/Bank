@@ -1,0 +1,41 @@
+# Seeded; severity not yet approved.
+controls:
+- id: CTL-DD-001
+  title: CSP certifications reviewed (ISO 27001/27017/27018, SOC 1/2, PCI DSS)
+  objective: The bank reviews the provider's independent certifications and assurance reports and notes
+    their scope and currency.
+  domain: DD
+  clauses: [RBI-OUT-03]
+  responsibility:
+    bank: [R, A]
+    itsp: [R]
+    csp: [I]
+  automation: partial
+  frequency: monthly
+  evidence_required: [Collected certificates and reports, Review notes covering scope and expiry]
+  last_reviewed: 2026-11-22
+  severity: medium
+  severity_rationale: Certifications are supporting evidence only, but a missing review weakens due diligence.
+  severity_approved: false
+  solution_response: We gather provider attestations and flag expiry dates; the bank reviews their relevance
+    and scope.
+- id: CTL-DD-002
+  title: Financial and operational due diligence of CSP and ITSP
+  objective: The bank has assessed the financial standing and operational capability of the cloud provider
+    and the IT service provider.
+  domain: DD
+  clauses: [RBI-OUT-03, RBI-ITG-08]
+  responsibility:
+    bank: [R, A]
+    itsp: [I]
+    csp: [I]
+  automation: manual
+  frequency: annual
+  evidence_required: [Due diligence report, Approval record]
+  last_reviewed: 2026-11-22
+  severity: medium
+  severity_rationale: Provider weakness can disrupt critical services, though the signal is slower-moving
+    than a technical gap.
+  severity_approved: false
+  solution_response: We can supply provider information we hold; the due diligence judgement remains with
+    the bank.

@@ -1,0 +1,30 @@
+# Seeded unverified - clause mapping to be verified against the primary source.
+source_id: ITACT
+title: Information Technology Act, 2000
+issuer: MeitY
+circular_no: null
+issue_date: null
+official_url: https://www.meity.gov.in/
+clauses:
+- id: ITACT-01
+  title: Reasonable security practices (section 43A)
+  section_ref: null
+  summary: A body corporate handling sensitive personal data maintains reasonable security practices and
+    procedures.
+  applies_to:
+    bank_types: [scb]
+    activities: []
+  verification_status: unverified
+  verified_by: null
+  verified_on: null
+- id: ITACT-02
+  title: Protected system and CII obligations
+  section_ref: null
+  summary: Where a system is notified as a protected system or critical information infrastructure, the
+    additional obligations apply.
+  applies_to:
+    bank_types: [scb]
+    activities: []
+  verification_status: unverified
+  verified_by: null
+  verified_on: null

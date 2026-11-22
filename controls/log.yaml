@@ -1,0 +1,73 @@
+# Seeded; severity not yet approved.
+controls:
+- id: CTL-LOG-001
+  title: Audit logging on in all accounts and regions
+  objective: Audit logging is enabled in every in-scope account and region.
+  domain: LOG
+  clauses: [RBI-ITG-05]
+  responsibility:
+    bank: [R, A]
+    itsp: [R]
+    csp: [I]
+  automation: automatable
+  frequency: daily
+  evidence_required: [Logging configuration report, Check results]
+  last_reviewed: 2026-11-22
+  severity: high
+  severity_rationale: Gaps in logging remove the ability to investigate incidents.
+  severity_approved: false
+  solution_response: The module's checks confirm audit logging is on and flag accounts or regions without
+    it.
+- id: CTL-LOG-002
+  title: "Logs immutable and retained \u2265180 days in India"
+  objective: Logs are protected against alteration and retained for at least 180 days in Indian locations.
+  domain: LOG
+  clauses: [CERTIN-02, RBI-ITG-05]
+  responsibility:
+    bank: [R, A]
+    itsp: [R]
+    csp: [I]
+  automation: automatable
+  frequency: daily
+  evidence_required: [Log storage and retention settings, Check results]
+  last_reviewed: 2026-11-22
+  severity: high
+  severity_rationale: Retention and location are explicit requirements and logs are key evidence after
+    an incident.
+  severity_approved: false
+  solution_response: The module's checks inspect log retention, immutability settings and storage region.
+- id: CTL-LOG-003
+  title: Time synchronised to NIC/NPL NTP
+  objective: System clocks synchronise to the NTP servers of NIC or NPL.
+  domain: LOG
+  clauses: [CERTIN-03]
+  responsibility:
+    bank: [R, A]
+    itsp: [R]
+    csp: [I]
+  automation: partial
+  frequency: monthly
+  evidence_required: [NTP configuration samples]
+  last_reviewed: 2026-11-22
+  severity: medium
+  severity_rationale: Consistent time supports log correlation; the impact is indirect.
+  severity_approved: false
+  solution_response: We check configured time sources where visible; the bank confirms host-level settings.
+- id: CTL-LOG-004
+  title: Logs integrated with SOC
+  objective: Cloud logs feed the security operations centre for monitoring.
+  domain: LOG
+  clauses: [RBI-CSF-02]
+  responsibility:
+    bank: [R, A]
+    itsp: [R]
+    csp: [I]
+  automation: partial
+  frequency: monthly
+  evidence_required: [Log forwarding configuration, SOC onboarding record]
+  last_reviewed: 2026-11-22
+  severity: high
+  severity_rationale: Logs that nobody monitors do not detect incidents.
+  severity_approved: false
+  solution_response: We check log forwarding configuration; SOC onboarding is confirmed with the bank's
+    SOC.

@@ -1,0 +1,48 @@
+# Seeded unverified - clause mapping to be verified against the primary source.
+source_id: CERTIN
+title: CERT-In Directions on information security practices and incident reporting, 28 April 2022
+issuer: CERT-In
+circular_no: null
+issue_date: 2022-04-28
+official_url: https://www.cert-in.org.in/
+clauses:
+- id: CERTIN-01
+  title: Report incidents within 6 hours
+  section_ref: null
+  summary: Specified cyber incidents must be reported to CERT-In within 6 hours of noticing them.
+  applies_to:
+    bank_types: [scb]
+    activities: []
+  verification_status: unverified
+  verified_by: null
+  verified_on: null
+- id: CERTIN-02
+  title: Retain ICT logs for 180 days within India
+  section_ref: null
+  summary: ICT system logs are retained for 180 days and kept within Indian jurisdiction.
+  applies_to:
+    bank_types: [scb]
+    activities: []
+  verification_status: unverified
+  verified_by: null
+  verified_on: null
+- id: CERTIN-03
+  title: Time synchronisation to NIC/NPL NTP
+  section_ref: null
+  summary: System clocks are synchronised to the NTP servers of NIC or NPL.
+  applies_to:
+    bank_types: [scb]
+    activities: []
+  verification_status: unverified
+  verified_by: null
+  verified_on: null
+- id: CERTIN-04
+  title: Designated point of contact
+  section_ref: null
+  summary: The organisation designates a point of contact for interaction with CERT-In.
+  applies_to:
+    bank_types: [scb]
+    activities: []
+  verification_status: unverified
+  verified_by: null
+  verified_on: null

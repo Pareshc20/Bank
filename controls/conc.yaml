@@ -1,0 +1,36 @@
+# Seeded; severity not yet approved.
+controls:
+- id: CTL-CONC-001
+  title: Concentration risk assessment
+  objective: The bank assesses concentration risk across providers and services.
+  domain: CONC
+  clauses: [RBI-OUT-07]
+  responsibility:
+    bank: [R, A]
+    itsp: [I]
+    csp: [I]
+  automation: manual
+  frequency: annual
+  evidence_required: [Concentration risk assessment]
+  last_reviewed: 2026-11-22
+  severity: medium
+  severity_rationale: A strategic risk that develops slowly.
+  severity_approved: false
+  solution_response: We provide dependency views of the in-scope estate to feed the bank's assessment.
+- id: CTL-CONC-002
+  title: CSP subcontractor visibility
+  objective: The bank has visibility of the provider's material subcontractors.
+  domain: CONC
+  clauses: [RBI-OUT-06]
+  responsibility:
+    bank: [R, A]
+    itsp: [I]
+    csp: [I]
+  automation: manual
+  frequency: annual
+  evidence_required: [Subcontractor disclosure from the CSP]
+  last_reviewed: 2026-11-22
+  severity: low
+  severity_rationale: Supports oversight; limited standalone impact.
+  severity_approved: false
+  solution_response: We help the bank review the CSP's published subcontractor information.

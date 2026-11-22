@@ -1,0 +1,61 @@
+# Seeded; severity not yet approved.
+controls:
+- id: CTL-PRIV-001
+  title: Notice and consent records
+  objective: Records of notices given and consents obtained are maintained.
+  domain: PRIV
+  clauses: [DPDP-04]
+  responsibility:
+    bank: [R, A]
+    itsp: [I]
+    csp: [I]
+  automation: manual
+  frequency: annual
+  evidence_required: [Consent records, Notice texts]
+  last_reviewed: 2026-11-22
+  severity: medium
+  severity_rationale: Required to evidence lawful processing.
+  severity_approved: false
+  solution_response: We advise on technical storage of consent records; the content is the bank's.
+  applies_when:
+    workload_flags: [personal_data]
+- id: CTL-PRIV-002
+  title: DPIA and periodic data audit (SDF)
+  objective: Where the bank is a Significant Data Fiduciary, DPIAs and periodic data audits are carried
+    out.
+  domain: PRIV
+  clauses: [DPDP-06]
+  responsibility:
+    bank: [R, A]
+    itsp: [I]
+    csp: [I]
+  automation: manual
+  frequency: annual
+  evidence_required: [DPIA reports, Audit report]
+  last_reviewed: 2026-11-22
+  severity: high
+  severity_rationale: Applies only on SDF designation but carries significant obligations.
+  severity_approved: false
+  solution_response: We provide technical inputs on cloud data flows to the DPIA.
+  applies_when:
+    workload_flags: [personal_data]
+- id: CTL-PRIV-003
+  title: Reasonable security practices (IT Act)
+  objective: Reasonable security practices and procedures are documented and followed for sensitive personal
+    data.
+  domain: PRIV
+  clauses: [ITACT-01]
+  responsibility:
+    bank: [R, A]
+    itsp: [I]
+    csp: [I]
+  automation: manual
+  frequency: annual
+  evidence_required: [Security practices documentation]
+  last_reviewed: 2026-11-22
+  severity: medium
+  severity_rationale: Baseline statutory expectation overlapping other technical controls.
+  severity_approved: false
+  solution_response: We map the technical controls in this module to the documented practices.
+  applies_when:
+    workload_flags: [personal_data]

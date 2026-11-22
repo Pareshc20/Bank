@@ -1,0 +1,132 @@
+# Seeded unverified - clause mapping to be verified against the primary source.
+source_id: RBI-ITG
+title: Master Direction on IT Governance, Risk, Controls and Assurance Practices, 2023
+issuer: RBI
+circular_no: null
+issue_date: null
+official_url: https://www.rbi.org.in/Scripts/BS_ViewMasDirections.aspx
+clauses:
+- id: RBI-ITG-01
+  title: IT Strategy Committee
+  section_ref: null
+  effective_from: 2024-04-01
+  summary: A board-level IT Strategy Committee oversees technology strategy and risk.
+  applies_to:
+    bank_types: [scb]
+    activities: []
+  verification_status: unverified
+  verified_by: null
+  verified_on: null
+- id: RBI-ITG-02
+  title: Head of IT function
+  section_ref: null
+  effective_from: 2024-04-01
+  summary: A senior executive is designated to head the IT function with defined responsibilities.
+  applies_to:
+    bank_types: [scb]
+    activities: []
+  verification_status: unverified
+  verified_by: null
+  verified_on: null
+- id: RBI-ITG-03
+  title: IT and information security risk management
+  section_ref: null
+  effective_from: 2024-04-01
+  summary: The bank runs a structured process to identify, assess and treat IT and information security
+    risk.
+  applies_to:
+    bank_types: [scb]
+    activities: []
+  verification_status: unverified
+  verified_by: null
+  verified_on: null
+- id: RBI-ITG-04
+  title: Access control and privileged access
+  section_ref: null
+  effective_from: 2024-04-01
+  summary: Access to systems follows least privilege, with tighter control and monitoring of privileged
+    access.
+  applies_to:
+    bank_types: [scb]
+    activities: []
+  verification_status: unverified
+  verified_by: null
+  verified_on: null
+- id: RBI-ITG-05
+  title: Audit logging and monitoring
+  section_ref: null
+  effective_from: 2024-04-01
+  summary: Security-relevant events are logged and monitored so activity can be investigated.
+  applies_to:
+    bank_types: [scb]
+    activities: []
+  verification_status: unverified
+  verified_by: null
+  verified_on: null
+- id: RBI-ITG-06
+  title: Change and patch management
+  section_ref: null
+  effective_from: 2024-04-01
+  summary: Changes and security patches are managed through a controlled process.
+  applies_to:
+    bank_types: [scb]
+    activities: []
+  verification_status: unverified
+  verified_by: null
+  verified_on: null
+- id: RBI-ITG-07
+  title: BCP, DR and drills
+  section_ref: null
+  effective_from: 2024-04-01
+  summary: Business continuity and disaster recovery arrangements are defined and exercised through drills.
+  applies_to:
+    bank_types: [scb]
+    activities: []
+  verification_status: unverified
+  verified_by: null
+  verified_on: null
+- id: RBI-ITG-08
+  title: Vendor and third-party management
+  section_ref: null
+  effective_from: 2024-04-01
+  summary: Technology vendors and third parties are governed through due diligence and ongoing oversight.
+  applies_to:
+    bank_types: [scb]
+    activities: []
+  verification_status: unverified
+  verified_by: null
+  verified_on: null
+- id: RBI-ITG-09
+  title: Information systems audit
+  section_ref: null
+  effective_from: 2024-04-01
+  summary: Independent information systems audits cover the bank's technology environment.
+  applies_to:
+    bank_types: [scb]
+    activities: []
+  verification_status: unverified
+  verified_by: null
+  verified_on: null
+- id: RBI-ITG-10
+  title: Vulnerability assessment and penetration testing
+  section_ref: null
+  effective_from: 2024-04-01
+  summary: Systems undergo periodic vulnerability assessment and penetration testing, with findings tracked
+    to closure.
+  applies_to:
+    bank_types: [scb]
+    activities: []
+  verification_status: unverified
+  verified_by: null
+  verified_on: null
+- id: RBI-ITG-11
+  title: Cryptographic controls
+  section_ref: null
+  effective_from: 2024-04-01
+  summary: Cryptography is used to protect data at rest and in transit, with managed keys.
+  applies_to:
+    bank_types: [scb]
+    activities: []
+  verification_status: unverified
+  verified_by: null
+  verified_on: null

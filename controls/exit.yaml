@@ -1,0 +1,36 @@
+# Seeded; severity not yet approved.
+controls:
+- id: CTL-EXIT-001
+  title: Documented and tested exit plan
+  objective: A documented exit plan for each material cloud arrangement exists and has been tested.
+  domain: EXIT
+  clauses: [RBI-OUT-10]
+  responsibility:
+    bank: [R, A]
+    itsp: [R]
+    csp: [I]
+  automation: manual
+  frequency: annual
+  evidence_required: [Exit plan, Test results]
+  last_reviewed: 2026-11-22
+  severity: high
+  severity_rationale: Exit readiness limits lock-in and supports continuity when a provider fails.
+  severity_approved: false
+  solution_response: We provide an exit plan template covering data return and migration steps.
+- id: CTL-EXIT-002
+  title: Data return and deletion at exit
+  objective: At exit, data is returned to the bank and then deleted by the provider with confirmation.
+  domain: EXIT
+  clauses: [RBI-OUT-08]
+  responsibility:
+    bank: [R, A]
+    itsp: [R]
+    csp: [R]
+  automation: manual
+  frequency: annual
+  evidence_required: [Data return record, Deletion confirmation]
+  last_reviewed: 2026-11-22
+  severity: medium
+  severity_rationale: Relevant only at exit, but critical for data protection when it occurs.
+  severity_approved: false
+  solution_response: We document the return and deletion steps and collect confirmations from the provider.

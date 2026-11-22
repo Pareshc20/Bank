@@ -1,0 +1,75 @@
+# Seeded; severity not yet approved.
+controls:
+- id: CTL-CON-001
+  title: Audit and inspection rights for bank and RBI
+  objective: Contracts give the bank and the regulator the right to audit and inspect the provider and
+    its subcontractors.
+  domain: CON
+  clauses: [RBI-OUT-05]
+  responsibility:
+    bank: [R, A]
+    itsp: [I]
+    csp: [I]
+  automation: manual
+  frequency: annual
+  evidence_required: [Contract clause extract, Legal review note]
+  last_reviewed: 2026-11-22
+  severity: high
+  severity_rationale: Without these rights the bank cannot evidence oversight to the regulator.
+  severity_approved: false
+  solution_response: We provide a contract checklist for these clauses and track the status of each agreement.
+- id: CTL-CON-002
+  title: Contract minimum terms incl. data ownership, breach notice, governing law
+  objective: Cloud and service contracts include the minimum terms required, including data ownership,
+    breach notice and governing law.
+  domain: CON
+  clauses: [RBI-OUT-04, DPDP-03]
+  responsibility:
+    bank: [R, A]
+    itsp: [I]
+    csp: [I]
+  automation: manual
+  frequency: annual
+  evidence_required: [Contract clause checklist, Executed agreements]
+  last_reviewed: 2026-11-22
+  severity: high
+  severity_rationale: Missing minimum terms are hard to fix after signing and affect many other controls.
+  severity_approved: false
+  solution_response: We provide a minimum-terms checklist and review contracts against it for the bank's
+    legal team.
+- id: CTL-CON-003
+  title: Subcontracting approval and visibility
+  objective: Subcontracting by the provider requires the bank's visibility and approval.
+  domain: CON
+  clauses: [RBI-OUT-06]
+  responsibility:
+    bank: [R, A]
+    itsp: [R]
+    csp: [I]
+  automation: manual
+  frequency: annual
+  evidence_required: [Subcontractor list, Approval records]
+  last_reviewed: 2026-11-22
+  severity: medium
+  severity_rationale: Unseen subcontractors extend the risk perimeter without bank oversight.
+  severity_approved: false
+  solution_response: We maintain the subcontractor view for services we deliver and help the bank review
+    the CSP's published list.
+- id: CTL-CON-004
+  title: Existing contracts updated to 2025 directions
+  objective: Existing outsourcing contracts have been updated, or are scheduled to be updated, in line
+    with the 2025 directions by the cut-off date.
+  domain: CON
+  clauses: [RBI-OUT-12]
+  responsibility:
+    bank: [R, A]
+    itsp: [I]
+    csp: [I]
+  automation: manual
+  frequency: annual
+  evidence_required: [Contract inventory with update status, Amendment records]
+  last_reviewed: 2026-11-22
+  severity: high
+  severity_rationale: 'A date-driven obligation: missed deadlines create a direct regulatory exposure.'
+  severity_approved: false
+  solution_response: We help build the contract inventory and track amendment status against the deadline.

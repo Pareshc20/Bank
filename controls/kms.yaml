@@ -1,0 +1,73 @@
+# Seeded; severity not yet approved.
+controls:
+- id: CTL-KMS-001
+  title: Encryption at rest for in-scope stores
+  objective: In-scope storage and databases are encrypted at rest.
+  domain: KMS
+  clauses: [RBI-ITG-11, DPDP-01]
+  responsibility:
+    bank: [R, A]
+    itsp: [R]
+    csp: [I]
+  automation: automatable
+  frequency: daily
+  evidence_required: [Storage encryption inventory, Check results]
+  last_reviewed: 2026-11-22
+  severity: high
+  severity_rationale: Unencrypted stores expose data directly if access controls fail.
+  severity_approved: false
+  solution_response: The module's checks list in-scope stores lacking encryption at rest.
+- id: CTL-KMS-002
+  title: Encryption in transit (TLS 1.2+)
+  objective: Data in transit uses TLS 1.2 or higher on in-scope endpoints.
+  domain: KMS
+  clauses: [RBI-ITG-11]
+  responsibility:
+    bank: [R, A]
+    itsp: [R]
+    csp: [I]
+  automation: automatable
+  frequency: daily
+  evidence_required: [Endpoint TLS configuration report, Check results]
+  last_reviewed: 2026-11-22
+  severity: high
+  severity_rationale: Weak or absent transport encryption exposes data on the wire.
+  severity_approved: false
+  solution_response: The module's checks report endpoints that allow older protocols or plaintext.
+- id: CTL-KMS-003
+  title: Customer-managed keys with rotation
+  objective: Keys protecting in-scope data are customer-managed and rotated on a defined schedule.
+  domain: KMS
+  clauses: [RBI-ITG-11]
+  responsibility:
+    bank: [R, A]
+    itsp: [R]
+    csp: [I]
+  automation: automatable
+  frequency: daily
+  evidence_required: [Key inventory with rotation settings, Check results]
+  last_reviewed: 2026-11-22
+  severity: medium
+  severity_rationale: Key control and rotation limit the exposure window; severity is lower than missing
+    encryption.
+  severity_approved: false
+  solution_response: The module's checks report key ownership and rotation settings.
+- id: CTL-KMS-004
+  title: Dedicated HSM where required
+  objective: Where the framework requires it, keys are held in a dedicated hardware security module.
+  domain: KMS
+  clauses: [SEBI-CSCRF-03]
+  responsibility:
+    bank: [R, A]
+    itsp: [R]
+    csp: [R]
+  automation: automatable
+  frequency: daily
+  evidence_required: [HSM configuration evidence, Key custody documentation]
+  last_reviewed: 2026-11-22
+  severity: high
+  severity_rationale: Applies to specific entity types, but a miss is a direct framework deviation for
+    them.
+  severity_approved: false
+  solution_response: The module's checks identify whether dedicated HSM services back the key stores in
+    scope.

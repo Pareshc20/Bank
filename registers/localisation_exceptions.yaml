@@ -1,0 +1,18 @@
+# Seeded unverified - positions to be confirmed by counsel / the compliance lead.
+exceptions:
+  - service: Identity services (AWS IAM, Microsoft Entra ID, Google Cloud Identity, OCI IAM)
+    clouds: [aws, azure, gcp, oci]
+    position: Identity services are often operated as global control-plane services, so identity metadata may be held outside India. The bank's position on whether this is in scope of localisation is to be confirmed.
+    verification_status: unverified
+  - service: DNS
+    clouds: [aws, azure, gcp, oci]
+    position: DNS resolution is typically a global service holding zone and query metadata. Whether this falls within payment data localisation is to be confirmed.
+    verification_status: unverified
+  - service: CDN edge caches
+    clouds: [aws, azure, gcp, oci]
+    position: Edge caches may hold content at points of presence outside India. Treatment of cached content that includes in-scope data is to be confirmed.
+    verification_status: unverified
+  - service: CSP support and telemetry
+    clouds: [aws, azure, gcp, oci]
+    position: Provider support access and operational telemetry may be handled outside India. Conditions under which this is acceptable are to be confirmed.
+    verification_status: unverified
