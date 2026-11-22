@@ -1,6 +1,7 @@
 import shutil
 from pathlib import Path
 
+import pytest
 from click.testing import CliRunner
 
 from bccm.cli import main
@@ -99,10 +100,14 @@ def test_lookalike_host_rejected(tmp_path):
 
 
 def test_verified_clause_requires_verifier_and_date(tmp_path):
-    root = _copy(tmp_path)
-    _sub(_reg(root), "summary: Providers are vetted before onboarding.\n    verification_status: unverified",
-         "summary: Providers are vetted before onboarding.\n    section_ref: Para 1\n    verification_status: verified")
-    errs = _errors(root)
+    # the schema now rejects this at load time; validate_repo still guards in-memory repos
+    from dataclasses import replace
+
+    repo = load_repo(MINI)
+    reg = repo.regulations[0]
+    c3 = replace(reg.clauses[2], verification_status="verified", section_ref="Para 1")
+    repo2 = replace(repo, regulations=(replace(reg, clauses=reg.clauses[:2] + (c3,)),))
+    errs = [f for f in validate_repo(repo2) if f.level == "error"]
     assert len(errs) == 1
     assert errs[0].subject_id == "RBI-OUT-03"
     assert "verified_by" in errs[0].message and "verified_on" in errs[0].message
@@ -135,15 +140,36 @@ def test_control_citing_only_superseded_clauses_fails(tmp_path):
     assert any(f.subject_id == "CTL-GOV-001" and "superseded" in f.message for f in errs)
 
 
-def test_control_citing_some_superseded_clauses_warns(tmp_path):
+def test_control_citing_superseded_clause_without_replacement_fails(tmp_path):
     root = _copy(tmp_path)
-    _supersede(root, "RBI-OUT-02", "RBI-OUT-01")
+    _supersede(root, "RBI-OUT-02", "RBI-OUT-01")  # CTL-GOV-002 cites 02 and 03, not 01
+    errs = _errors(root)
+    assert len(errs) == 1
+    f = errs[0]
+    assert (f.subject_id, f.path) == ("CTL-GOV-002", str(_ctl(root)))
+    assert "RBI-OUT-02" in f.message and "RBI-OUT-01" in f.message
+
+
+def test_control_citing_superseded_clause_and_replacement_warns(tmp_path):
+    root = _copy(tmp_path)
+    _supersede(root, "RBI-OUT-02", "RBI-OUT-03")  # CTL-GOV-002 cites both
     fs = _findings(root)
     assert [f for f in fs if f.level == "error"] == []
     warns = [f for f in fs if f.level == "warning"]
     assert len(warns) == 1
     assert warns[0].subject_id == "CTL-GOV-002"
     assert "RBI-OUT-02" in warns[0].message
+
+
+def test_superseded_by_requires_superseded_status(tmp_path):
+    root = _copy(tmp_path)
+    _sub(_reg(root), "summary: Providers are vetted before onboarding.\n    verification_status: unverified",
+         "summary: Providers are vetted before onboarding.\n    superseded_by: RBI-OUT-02\n"
+         "    verification_status: unverified")
+    errs = _errors(root)
+    assert len(errs) == 1
+    assert errs[0].subject_id == "RBI-OUT-03"
+    assert "superseded_by" in errs[0].message and "unverified" in errs[0].message
 
 
 def test_two_accountable_parties_rejected(tmp_path):
@@ -225,3 +251,49 @@ def test_cli_validate_schema_error_exits_one(tmp_path):
     r = CliRunner().invoke(main, ["--repo", str(root), "validate"])
     assert r.exit_code == 1
     assert "ERROR" in r.output
+
+
+# --- overlay modifications are validated (final-fixes #2) ---
+
+def _scb_modify(root, set_yaml):
+    p = root / "overlays" / "bank-types" / "scb.yaml"
+    p.write_text("id: scb\nkind: bank-type\nadd: []\n"
+                 f"modify:\n  - control_id: CTL-GOV-001\n    set: {set_yaml}\nnot_applicable: []\n")
+    return p
+
+
+@pytest.mark.parametrize("set_yaml,needle", [
+    ("{severity: critical}", "critical"),
+    ("{clauses: [NOPE-01]}", "NOPE-01"),
+    ("{responsibility: {bank: [A], itsp: [A], csp: []}}", "accountable"),
+    ("{effective_from: '2030/01/01'}", "2030/01/01"),
+    ("{responsibility: {bank: [A]}}", "itsp"),
+    ("{applies_when: {workload_flags: [nonsense]}}", "nonsense"),
+    ("{applies_when_flags: [payment_data]}", "applies_when_flags"),
+    ("{id: CTL-GOV-009}", "id"),
+])
+def test_overlay_modify_is_validated(tmp_path, set_yaml, needle):
+    root = _copy(tmp_path)
+    p = _scb_modify(root, set_yaml)
+    errs = _errors(root)
+    assert errs, "expected an error"
+    assert all(f.path == str(p) and f.subject_id == "CTL-GOV-001" for f in errs)
+    assert any(needle in f.message and "scb" in f.message for f in errs), [f.message for f in errs]
+
+
+def test_overlay_modify_superseded_clause_without_replacement(tmp_path):
+    root = _copy(tmp_path)
+    _supersede(root, "RBI-OUT-03", "RBI-OUT-02")
+    p = _scb_modify(root, "{clauses: [RBI-OUT-03]}")
+    errs = _errors(root)
+    assert len(errs) == 1
+    assert (errs[0].path, errs[0].subject_id) == (str(p), "CTL-GOV-001")
+    assert "RBI-OUT-03" in errs[0].message and "RBI-OUT-02" in errs[0].message
+
+
+def test_overlay_modify_with_yaml_names_is_clean(tmp_path):
+    root = _copy(tmp_path)
+    _scb_modify(root, "{applies_when: {workload_flags: [personal_data]}, "
+                      "responsibility: {bank: [R], itsp: [A], csp: []}, effective_from: 2027-01-01, "
+                      "clauses: [RBI-OUT-01, RBI-OUT-02]}")
+    assert _findings(root) == []

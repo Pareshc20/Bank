@@ -199,3 +199,18 @@ def test_effective_date_uses_verified_clauses_only(tmp_path):
     assert "2027-05-13" in sections["Obligations taking effect later"]
     assert "CTL-GOV-002" not in sections["Requirements in force"]
     assert "1 current, 0 later" in sections["Requirements pending verification"]
+
+
+def test_offering_states_release_scope_and_planned_items(tmp_path):
+    repo, _ = _real()
+    out = tmp_path / "o.docx"
+    write_offering(repo, out)
+    text = _doc_text(out)
+    for provided in ("regulation register", "control mapping", "audit workbook", "proposal mapping"):
+        assert provided in text
+    planned = text[text.index("Planned in subsequent releases"):]
+    for item in ("AWS, Azure, GCP, OCI", "inside the bank's own cloud accounts", "signed releases"):
+        assert item in planned
+    assert "Installed by the bank's team from signed releases." not in text
+    assert "does not certify compliance" in text
+    assert not FORBIDDEN.search(text)

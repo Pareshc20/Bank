@@ -137,7 +137,7 @@ def test_not_applicable_recorded_with_reason(tmp_path):
 def test_conflicting_modify_raises(tmp_path):
     root = _copy(tmp_path)
     _overlay(root, "activities/a.yaml", {"modify": [{"control_id": "CTL-GOV-001", "set": {"severity": "low"}}]})
-    _overlay(root, "activities/b.yaml", {"modify": [{"control_id": "CTL-GOV-001", "set": {"severity": "critical"}}]})
+    _overlay(root, "activities/b.yaml", {"modify": [{"control_id": "CTL-GOV-001", "set": {"severity": "medium"}}]})
     with pytest.raises(ResolveConflict) as ei:
         _run(root, activities=["a", "b"])
     assert ei.value.control_id == "CTL-GOV-001"
@@ -203,3 +203,44 @@ def test_cli_resolve_prints_counts_and_lines():
         assert word in res.output
     assert "CTL-DL-001  current" in res.output
     assert "CTL-PRIV-002  upcoming" in res.output
+
+
+def test_modify_uses_yaml_names_mapped_to_fields(tmp_path):
+    root = _copy(tmp_path)
+    _overlay(root, "activities/a.yaml", {"modify": [{"control_id": "CTL-GOV-001", "set": {
+        "applies_when": {"workload_flags": ["personal_data"]},
+        "responsibility": {"bank": ["R"], "itsp": ["A"], "csp": []},
+        "effective_from": "2027-01-01"}}]})
+    r = _run(root, activities=["a"])
+    c = next(s.control for s in r.upcoming if s.control.id == "CTL-GOV-001")
+    assert c.applies_when_flags == ("personal_data",)
+    assert (c.responsibility.bank, c.responsibility.itsp) == (("R",), ("A",))
+    assert c.effective_from == "2027-01-01"
+
+
+def test_modify_dataclass_field_name_rejected(tmp_path):
+    root = _copy(tmp_path)
+    _overlay(root, "activities/a.yaml", {"modify": [
+        {"control_id": "CTL-GOV-001", "set": {"applies_when_flags": ["payment_data"]}}]})
+    with pytest.raises(ValueError, match="a.*applies_when_flags"):
+        _run(root, activities=["a"])
+
+
+def test_modify_invalid_value_rejected(tmp_path):
+    root = _copy(tmp_path)
+    _overlay(root, "activities/a.yaml", {"modify": [{"control_id": "CTL-GOV-001", "set": {"severity": "critical"}}]})
+    with pytest.raises(ValueError, match="a.*CTL-GOV-001.*critical"):
+        _run(root, activities=["a"])
+
+
+def test_superseded_clause_excluded_from_scope(tmp_path):
+    root = _copy(tmp_path)
+    p = root / "registers" / "regulations" / "rbi-out.yaml"
+    d = yaml.safe_load(p.read_text())
+    for c in d["clauses"]:
+        if c["id"] == "RBI-OUT-03":
+            c.update(verification_status="superseded", superseded_by="RBI-OUT-02")
+    p.write_text(yaml.safe_dump(d))
+    r = _run(root)
+    gov2 = next(s for s in r.current + r.upcoming if s.control.id == "CTL-GOV-002")
+    assert [cl.id for cl in gov2.clauses] == ["RBI-OUT-02"]

@@ -71,7 +71,47 @@ def _read(path: Path, schema: str | None) -> Any:
     return data
 
 
-def _control(d: dict, path: str) -> Control:
+def control_schema_errors(d: dict) -> list[str]:
+    """Schema errors for one control in YAML form, as 'field: message' strings."""
+    errors = sorted(_validator("control").iter_errors({"controls": [d]}), key=lambda e: list(e.absolute_path))
+    out = []
+    for e in errors:
+        where = ".".join(str(p) for p in list(e.absolute_path)[2:]) or "<control>"
+        out.append(f"{where}: {e.message}")
+    return out
+
+
+def control_fields() -> frozenset[str]:
+    """YAML field names a control may carry (per the control schema)."""
+    return frozenset(_validator("control").schema["$defs"]["control"]["properties"])
+
+
+def control_to_dict(c: Control) -> dict:
+    """Inverse of control_from_dict: the control in its YAML form."""
+    r = c.responsibility
+    d = {
+        "id": c.id,
+        "title": c.title,
+        "objective": c.objective,
+        "domain": c.domain,
+        "clauses": list(c.clauses),
+        "responsibility": {"bank": list(r.bank), "itsp": list(r.itsp), "csp": list(r.csp)},
+        "automation": c.automation,
+        "frequency": c.frequency,
+        "effective_from": c.effective_from,
+        "evidence_required": list(c.evidence_required),
+        "last_reviewed": c.last_reviewed,
+        "severity": c.severity,
+        "severity_rationale": c.severity_rationale,
+        "severity_approved": c.severity_approved,
+        "solution_response": c.solution_response,
+    }
+    if c.applies_when_flags:
+        d["applies_when"] = {"workload_flags": list(c.applies_when_flags)}
+    return d
+
+
+def control_from_dict(d: dict, path: str) -> Control:
     r = d["responsibility"]
     return Control(
         id=d["id"],
@@ -130,7 +170,7 @@ def _overlay(d: dict, path: str) -> Overlay:
     return Overlay(
         id=d["id"],
         kind=d["kind"],
-        add=tuple(_control(c, path) for c in d.get("add", [])),
+        add=tuple(control_from_dict(c, path) for c in d.get("add", [])),
         modify=tuple(d.get("modify", [])),
         not_applicable=tuple(d.get("not_applicable", [])),
         path=path,
@@ -156,7 +196,7 @@ def load_repo(root: Path) -> Repo:
     )
     controls: list[Control] = []
     for p in sorted((root / "controls").glob("*.yaml")):
-        controls.extend(_control(c, str(p)) for c in _read(p, "control")["controls"])
+        controls.extend(control_from_dict(c, str(p)) for c in _read(p, "control")["controls"])
 
     overlays: dict[str, Overlay] = {}
     for p in sorted((root / "overlays").glob("**/*.yaml")):
@@ -165,12 +205,18 @@ def load_repo(root: Path) -> Repo:
             raise SchemaError(str(p), f"id: duplicate overlay id {ov.id!r} (also in {overlays[ov.id].path})")
         overlays[ov.id] = ov
 
+    exc_path = root / "registers" / "localisation_exceptions.yaml"
+    localisation_exceptions = (
+        tuple(_read(exc_path, "localisation_exceptions")["exceptions"]) if exc_path.exists() else ()
+    )
+
     return Repo(
         root=root,
         register_date=register_date,
         regulations=regulations,
         controls=tuple(controls),
         overlays=overlays,
+        localisation_exceptions=localisation_exceptions,
     )
 
 

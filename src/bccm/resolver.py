@@ -1,11 +1,16 @@
 """Resolve the applicable control set for a profile by applying overlays."""
 from __future__ import annotations
 
-import dataclasses
 from dataclasses import dataclass
 
 from . import __version__
-from .model import Clause, Control, Profile, Repo, Responsibility
+from .loader import (
+    control_fields,
+    control_from_dict,
+    control_schema_errors,
+    control_to_dict,
+)
+from .model import Clause, Control, Profile, Repo
 
 
 @dataclass(frozen=True)
@@ -33,17 +38,33 @@ class ResolveConflict(Exception):
         self.overlays = overlays
 
 
-_FIELDS = {f.name for f in dataclasses.fields(Control)} - {"id", "path"}
+class InvalidModification(ValueError):
+    """An overlay `modify` entry that would produce an invalid control."""
+
+    def __init__(self, overlay_id: str, control_id: str, errors: list[str]):
+        super().__init__(f"overlay {overlay_id}: modify of {control_id} is invalid: {'; '.join(errors)}")
+        self.overlay_id = overlay_id
+        self.control_id = control_id
+        self.errors = errors
 
 
-def _coerce(field: str, value):
-    if field == "responsibility" and isinstance(value, dict):
-        return Responsibility(
-            tuple(value.get("bank", [])), tuple(value.get("itsp", [])), tuple(value.get("csp", []))
+def apply_modification(control: Control, changes: dict, overlay_id: str) -> Control:
+    """Apply one overlay `set` mapping (YAML field names) to a control.
+
+    The merged control is checked against the control schema, so enums, date and id
+    patterns apply to overlay values exactly as to baseline content.
+    """
+    settable = control_fields() - {"id"}
+    unknown = sorted(k for k in changes if k not in settable)
+    if unknown:
+        raise InvalidModification(
+            overlay_id, control.id, [f"cannot set unknown control field {k!r}" for k in unknown]
         )
-    if isinstance(value, list):
-        return tuple(value)
-    return value
+    merged = {**control_to_dict(control), **changes}
+    errors = control_schema_errors(merged)
+    if errors:
+        raise InvalidModification(overlay_id, control.id, errors)
+    return control_from_dict(merged, control.path)
 
 
 def _apply_overlays(repo: Repo, profile: Profile):
@@ -77,17 +98,12 @@ def _apply_overlays(repo: Repo, profile: Profile):
                 raise ResolveConflict(cid, (removed_by[cid], ov.id), "modified after being marked not applicable")
             if cid not in controls:
                 raise ValueError(f"overlay {ov.id}: modify of unknown control {cid}")
-            changes = {}
-            for field, raw in m["set"].items():
-                if field not in _FIELDS:
-                    raise ValueError(f"overlay {ov.id}: cannot set unknown control field {field!r} on {cid}")
-                value = _coerce(field, raw)
+            for field, value in m["set"].items():
                 prev = set_by.get((cid, field))
                 if prev is not None and prev[1] != value:
                     raise ResolveConflict(cid, (prev[0], ov.id), f"field {field!r} set to different values")
                 set_by.setdefault((cid, field), (ov.id, value))
-                changes[field] = value
-            controls[cid] = dataclasses.replace(controls[cid], **changes)
+            controls[cid] = apply_modification(controls[cid], m["set"], ov.id)
             modified_by.setdefault(cid, ov.id)
         for n in ov.not_applicable:
             cid = n["control_id"]

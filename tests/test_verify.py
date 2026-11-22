@@ -152,3 +152,42 @@ def test_cli_verify_report_and_mark(tmp_path):
     assert res.exit_code == 0
     res = r.invoke(main, ["--repo", str(root), "mark-superseded", "RBI-OUT-03", "--by", "RBI-OUT-02"])
     assert res.exit_code == 0
+
+
+def test_mark_verified_refuses_superseded_clause(tmp_path):
+    root = _repo(tmp_path)
+    mark_superseded(root, "RBI-OUT-03", "RBI-OUT-02")
+    before = _file(root).read_bytes()
+    with pytest.raises(ValueError, match="superseded"):
+        mark_verified(root, "RBI-OUT-03", "A", "2026-11-22", "5")
+    assert _file(root).read_bytes() == before
+
+
+def test_verify_report_cited_by_includes_overlay_controls(tmp_path):
+    root = _repo(tmp_path)
+    (root / "overlays" / "bank-types" / "scb.yaml").write_text(
+        """id: scb
+kind: bank-type
+add:
+  - id: CTL-GOV-050
+    title: Added
+    objective: Added by overlay.
+    domain: GOV
+    clauses: [RBI-OUT-03]
+    responsibility: {bank: [A], itsp: [], csp: []}
+    automation: manual
+    frequency: annual
+    evidence_required: [Doc]
+    last_reviewed: 2026-11-22
+    severity: low
+    severity_rationale: x
+    severity_approved: false
+    solution_response: y
+modify:
+  - control_id: CTL-GOV-001
+    set: {clauses: [RBI-OUT-01, RBI-OUT-03]}
+not_applicable: []
+""")
+    rows = {r["clause_id"]: r for r in verify_report(load_repo(root))}
+    assert rows["RBI-OUT-03"]["cited_by"] == ["CTL-GOV-001", "CTL-GOV-002", "CTL-GOV-050"]
+    assert rows["RBI-OUT-01"]["cited_by"] == ["CTL-GOV-001"]

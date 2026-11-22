@@ -102,4 +102,43 @@ def test_section_ref_null_allowed_when_superseded_or_unverified(tmp_path):
 
 
 def test_section_ref_present_allowed_when_verified(tmp_path):
-    _load_with(tmp_path, "summary: x\n    section_ref: Para 3\n    verification_status: verified")
+    _load_with(tmp_path, "summary: x\n    section_ref: Para 3\n    verification_status: verified\n"
+                         "    verified_by: Counsel\n    verified_on: 2026-11-01")
+
+
+_VERIFIED = "summary: x\n    section_ref: Para 3\n    verification_status: verified"
+
+
+@pytest.mark.parametrize("extra,field", [
+    ("\n    verified_on: 2026-11-01", "verified_by"),
+    ("\n    verified_by: ''\n    verified_on: 2026-11-01", "verified_by"),
+    ("\n    verified_by: Counsel", "verified_on"),
+    ("\n    verified_by: Counsel\n    verified_on: null", "verified_on"),
+    ("\n    verified_by: Counsel\n    verified_on: '2026/11/01'", "verified_on"),
+])
+def test_verified_clause_schema_requires_verifier_and_iso_date(tmp_path, extra, field):
+    with pytest.raises(SchemaError, match=field):
+        _load_with(tmp_path, _VERIFIED + extra)
+
+
+def test_localisation_exceptions_loaded_and_validated(tmp_path):
+    assert load_repo(MINI).localisation_exceptions == ()
+    dst = tmp_path / "repo"
+    shutil.copytree(MINI, dst)
+    f = dst / "registers" / "localisation_exceptions.yaml"
+    f.write_text("exceptions:\n  - service: DNS\n    clouds: [aws]\n    position: p\n"
+                 "    verification_status: unverified\n")
+    repo = load_repo(dst)
+    assert repo.localisation_exceptions == (
+        {"service": "DNS", "clouds": ["aws"], "position": "p", "verification_status": "unverified"},)
+    f.write_text("exceptions:\n  - service: DNS\n    clouds: [ibm]\n    position: p\n"
+                 "    verification_status: unverified\n")
+    with pytest.raises(SchemaError) as ei:
+        load_repo(dst)
+    assert ei.value.path == str(f)
+
+
+def test_real_localisation_exceptions_loaded():
+    repo = load_repo(Path(__file__).parent.parent)
+    assert len(repo.localisation_exceptions) == 4
+    assert all(e["verification_status"] == "unverified" for e in repo.localisation_exceptions)

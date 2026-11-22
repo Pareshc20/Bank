@@ -88,6 +88,7 @@ class Repo:
     regulations: tuple[Regulation, ...]
     controls: tuple[Control, ...]
     overlays: dict[str, Overlay]
+    localisation_exceptions: tuple[dict, ...] = ()
 
     def clause(self, id: str) -> Clause:
         for reg in self.regulations:

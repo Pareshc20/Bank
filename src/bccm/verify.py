@@ -16,10 +16,19 @@ CORE_SOURCES = ("RBI-OUT", "RBI-ITG", "RBI-PSD", "CERTIN")
 
 def verify_report(repo: Repo) -> list[dict]:
     """One row per clause not verified; core sources first, then by clause ID."""
-    cited: dict[str, list[str]] = {}
+    cited: dict[str, set[str]] = {}
+
+    def cite(clause_ids, control_id) -> None:
+        for cid in clause_ids if isinstance(clause_ids, (list, tuple)) else ():
+            cited.setdefault(cid, set()).add(control_id)
+
     for ctl in repo.controls:
-        for cid in ctl.clauses:
-            cited.setdefault(cid, []).append(ctl.id)
+        cite(ctl.clauses, ctl.id)
+    for ov in repo.overlays.values():
+        for ctl in ov.add:
+            cite(ctl.clauses, ctl.id)
+        for m in ov.modify:
+            cite(m.get("set", {}).get("clauses"), m.get("control_id"))
     rows = []
     for reg in repo.regulations:
         for c in reg.clauses:
@@ -128,6 +137,11 @@ def mark_verified(
         raise ValueError("section_ref must not be empty")
     if not by or not by.strip():
         raise ValueError("verified_by must not be empty")
+    repo = load_repo(Path(root))
+    _find_clause(repo, clause_id)  # ValueError for an unknown clause
+    clause = repo.clause(clause_id)
+    if clause.verification_status == "superseded" or clause.superseded_by:
+        raise ValueError(f"{clause_id} is superseded (by {clause.superseded_by}); verify its replacement instead")
 
     def mutate(data, c) -> None:
         c["verification_status"] = "verified"

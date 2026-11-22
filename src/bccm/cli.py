@@ -31,10 +31,28 @@ def validate(ctx: click.Context) -> None:
     except SchemaError as e:
         click.echo(f"ERROR {e.path} -: {e.message}")
         ctx.exit(1)
-    for f in findings:
-        click.echo(f"{f.level.upper()} {f.path} {f.subject_id}: {f.message}")
+    _echo_findings(findings)
     if any(f.level == "error" for f in findings):
         ctx.exit(1)
+
+
+def _echo_findings(findings) -> None:
+    for f in findings:
+        click.echo(f"{f.level.upper()} {f.path} {f.subject_id}: {f.message}")
+
+
+def _load_valid_repo(ctx: click.Context):
+    """Load and validate the repo; on any error print the findings and exit 1."""
+    try:
+        repo = load_repo(ctx.obj["repo"])
+    except SchemaError as e:
+        click.echo(f"ERROR {e.path} -: {e.message}")
+        ctx.exit(1)
+    findings = validate_repo(repo)
+    if any(f.level == "error" for f in findings):
+        _echo_findings(findings)
+        ctx.exit(1)
+    return repo
 
 
 @main.command()
@@ -129,8 +147,8 @@ def mark_superseded_cmd(ctx: click.Context, clause: str, by: str) -> None:
 def _scoped(ctx: click.Context, profile: Path):
     from .resolver import ResolveConflict, resolve as do_resolve
 
+    repo = _load_valid_repo(ctx)
     try:
-        repo = load_repo(ctx.obj["repo"])
         return repo, do_resolve(repo, load_profile(profile))
     except SchemaError as e:
         click.echo(f"ERROR {e.path} -: {e.message}")
@@ -179,10 +197,6 @@ def offering(ctx: click.Context, out: Path) -> None:
     """Write the offering description."""
     from .outputs import write_offering
 
-    try:
-        repo = load_repo(ctx.obj["repo"])
-    except SchemaError as e:
-        click.echo(f"ERROR {e.path} -: {e.message}")
-        ctx.exit(1)
+    repo = _load_valid_repo(ctx)
     write_offering(repo, out)
     click.echo(f"wrote {out}")
