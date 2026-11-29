@@ -1,0 +1,9 @@
+SYNTHETIC TEST DOCUMENT — NOT A REAL BANK DOCUMENT
+
+Control: CTL-VUL-003 — VAPT performed and findings closed
+Prepared for: Synthetic Commercial Bank Ltd (fictitious)
+Document date: 2025-10-05
+Purpose: evidence for "Vulnerability assessment and penetration testing are performed and findings tracked to closure."
+Expected evidence: VAPT report; Closure tracker
+
+This file exists only so the portal can fingerprint it during testing.

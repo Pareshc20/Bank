@@ -1,0 +1,9 @@
+SYNTHETIC TEST DOCUMENT — NOT A REAL BANK DOCUMENT
+
+Control: CTL-INC-003 — Designated CERT-In point of contact
+Prepared for: Synthetic Commercial Bank Ltd (fictitious)
+Document date: 2026-11-09
+Purpose: evidence for "A point of contact for CERT-In is designated and kept current."
+Expected evidence: Designation record
+
+This file exists only so the portal can fingerprint it during testing.

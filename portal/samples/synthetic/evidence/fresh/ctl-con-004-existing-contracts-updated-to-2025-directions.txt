@@ -1,0 +1,9 @@
+SYNTHETIC TEST DOCUMENT — NOT A REAL BANK DOCUMENT
+
+Control: CTL-CON-004 — Existing contracts updated to 2025 directions
+Prepared for: Synthetic Commercial Bank Ltd (fictitious)
+Document date: 2026-11-09
+Purpose: evidence for "Existing outsourcing contracts have been updated, or are scheduled to be updated, in line with the 2025 directions by the cut-off date."
+Expected evidence: Contract inventory with update status; Amendment records
+
+This file exists only so the portal can fingerprint it during testing.

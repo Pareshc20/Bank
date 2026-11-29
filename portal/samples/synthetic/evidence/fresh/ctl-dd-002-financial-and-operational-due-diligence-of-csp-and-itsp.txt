@@ -1,0 +1,9 @@
+SYNTHETIC TEST DOCUMENT — NOT A REAL BANK DOCUMENT
+
+Control: CTL-DD-002 — Financial and operational due diligence of CSP and ITSP
+Prepared for: Synthetic Commercial Bank Ltd (fictitious)
+Document date: 2026-11-09
+Purpose: evidence for "The bank has assessed the financial standing and operational capability of the cloud provider and the IT service provider."
+Expected evidence: Due diligence report; Approval record
+
+This file exists only so the portal can fingerprint it during testing.

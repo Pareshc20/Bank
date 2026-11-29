@@ -1,0 +1,9 @@
+SYNTHETIC TEST DOCUMENT — NOT A REAL BANK DOCUMENT
+
+Control: CTL-CONC-001 — Concentration risk assessment
+Prepared for: Synthetic Commercial Bank Ltd (fictitious)
+Document date: 2025-10-05
+Purpose: evidence for "The bank assesses concentration risk across providers and services."
+Expected evidence: Concentration risk assessment
+
+This file exists only so the portal can fingerprint it during testing.

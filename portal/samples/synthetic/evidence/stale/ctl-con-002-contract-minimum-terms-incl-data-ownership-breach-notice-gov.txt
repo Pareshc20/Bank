@@ -1,0 +1,9 @@
+SYNTHETIC TEST DOCUMENT — NOT A REAL BANK DOCUMENT
+
+Control: CTL-CON-002 — Contract minimum terms incl. data ownership, breach notice, governing law
+Prepared for: Synthetic Commercial Bank Ltd (fictitious)
+Document date: 2025-10-05
+Purpose: evidence for "Cloud and service contracts include the minimum terms required, including data ownership, breach notice and governing law."
+Expected evidence: Contract clause checklist; Executed agreements
+
+This file exists only so the portal can fingerprint it during testing.

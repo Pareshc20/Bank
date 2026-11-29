@@ -1,0 +1,9 @@
+SYNTHETIC TEST DOCUMENT — NOT A REAL BANK DOCUMENT
+
+Control: CTL-IAM-004 — Periodic access reviews
+Prepared for: Synthetic Commercial Bank Ltd (fictitious)
+Document date: 2025-10-05
+Purpose: evidence for "Access rights are reviewed periodically and unneeded access is removed."
+Expected evidence: Access review records; Removal tickets
+
+This file exists only so the portal can fingerprint it during testing.

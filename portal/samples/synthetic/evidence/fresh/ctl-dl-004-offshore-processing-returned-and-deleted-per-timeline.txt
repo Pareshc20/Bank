@@ -1,0 +1,9 @@
+SYNTHETIC TEST DOCUMENT — NOT A REAL BANK DOCUMENT
+
+Control: CTL-DL-004 — Offshore processing returned and deleted per timeline
+Prepared for: Synthetic Commercial Bank Ltd (fictitious)
+Document date: 2026-11-09
+Purpose: evidence for "Any processing performed abroad is followed by return of the data to India and deletion abroad within the permitted timeline."
+Expected evidence: Offshore processing log; Deletion confirmations
+
+This file exists only so the portal can fingerprint it during testing.

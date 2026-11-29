@@ -1,0 +1,9 @@
+SYNTHETIC TEST DOCUMENT — NOT A REAL BANK DOCUMENT
+
+Control: CTL-BCP-002 — Backup configuration and restore tested
+Prepared for: Synthetic Commercial Bank Ltd (fictitious)
+Document date: 2025-10-05
+Purpose: evidence for "Backups are configured for in-scope data and restores are tested."
+Expected evidence: Backup configuration report; Restore test records
+
+This file exists only so the portal can fingerprint it during testing.

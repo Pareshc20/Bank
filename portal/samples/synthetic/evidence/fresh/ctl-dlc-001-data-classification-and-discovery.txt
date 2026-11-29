@@ -1,0 +1,9 @@
+SYNTHETIC TEST DOCUMENT — NOT A REAL BANK DOCUMENT
+
+Control: CTL-DLC-001 — Data classification and discovery
+Prepared for: Synthetic Commercial Bank Ltd (fictitious)
+Document date: 2026-11-09
+Purpose: evidence for "Data in cloud environments is classified and sensitive data stores are discovered."
+Expected evidence: Classification scheme; Discovery results
+
+This file exists only so the portal can fingerprint it during testing.

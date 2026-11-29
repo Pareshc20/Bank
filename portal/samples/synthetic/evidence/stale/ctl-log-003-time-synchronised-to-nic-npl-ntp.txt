@@ -1,0 +1,9 @@
+SYNTHETIC TEST DOCUMENT — NOT A REAL BANK DOCUMENT
+
+Control: CTL-LOG-003 — Time synchronised to NIC/NPL NTP
+Prepared for: Synthetic Commercial Bank Ltd (fictitious)
+Document date: 2025-10-05
+Purpose: evidence for "System clocks synchronise to the NTP servers of NIC or NPL."
+Expected evidence: NTP configuration samples
+
+This file exists only so the portal can fingerprint it during testing.

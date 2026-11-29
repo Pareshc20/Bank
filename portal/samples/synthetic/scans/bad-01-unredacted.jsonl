@@ -1,0 +1,1 @@
+{"control_id":"CTL-NET-001","result":"fail","run_id":"20261128T020000Z","checked_at":"2026-11-28T02:00:00Z","cloud":"aws","account":"111122223333","resource_id":"arn:aws:ec2:ap-south-1:111122223333:security-group/sg-0123456789abcdef0"}

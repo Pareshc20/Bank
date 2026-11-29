@@ -1,0 +1,9 @@
+SYNTHETIC TEST DOCUMENT — NOT A REAL BANK DOCUMENT
+
+Control: CTL-BCP-001 — DR site in India with defined RTO/RPO
+Prepared for: Synthetic Commercial Bank Ltd (fictitious)
+Document date: 2026-11-09
+Purpose: evidence for "A disaster recovery location in India exists with defined recovery time and recovery point objectives."
+Expected evidence: DR architecture; Documented RTO and RPO
+
+This file exists only so the portal can fingerprint it during testing.

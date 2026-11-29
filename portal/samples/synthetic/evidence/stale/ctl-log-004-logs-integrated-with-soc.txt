@@ -1,0 +1,9 @@
+SYNTHETIC TEST DOCUMENT — NOT A REAL BANK DOCUMENT
+
+Control: CTL-LOG-004 — Logs integrated with SOC
+Prepared for: Synthetic Commercial Bank Ltd (fictitious)
+Document date: 2025-10-05
+Purpose: evidence for "Cloud logs feed the security operations centre for monitoring."
+Expected evidence: Log forwarding configuration; SOC onboarding record
+
+This file exists only so the portal can fingerprint it during testing.

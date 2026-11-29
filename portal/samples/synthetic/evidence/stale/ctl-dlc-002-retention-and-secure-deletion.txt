@@ -1,0 +1,9 @@
+SYNTHETIC TEST DOCUMENT — NOT A REAL BANK DOCUMENT
+
+Control: CTL-DLC-002 — Retention and secure deletion
+Prepared for: Synthetic Commercial Bank Ltd (fictitious)
+Document date: 2025-10-05
+Purpose: evidence for "Retention periods are defined and data is securely deleted when they expire."
+Expected evidence: Retention schedule; Deletion records
+
+This file exists only so the portal can fingerprint it during testing.

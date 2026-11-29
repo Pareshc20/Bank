@@ -1,0 +1,9 @@
+SYNTHETIC TEST DOCUMENT — NOT A REAL BANK DOCUMENT
+
+Control: CTL-EXIT-001 — Documented and tested exit plan
+Prepared for: Synthetic Commercial Bank Ltd (fictitious)
+Document date: 2026-11-09
+Purpose: evidence for "A documented exit plan for each material cloud arrangement exists and has been tested."
+Expected evidence: Exit plan; Test results
+
+This file exists only so the portal can fingerprint it during testing.
