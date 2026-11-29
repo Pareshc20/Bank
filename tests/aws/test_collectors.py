@@ -337,16 +337,28 @@ def _guard(aws, session, store, stmt):
     return [x.result for x in COLLECTORS["org-region-guardrail"](session, acct, "CTL-DL-002", store, RUN)]
 
 
-DOC_NOTACTION = ["account:*", "budgets:*", "ce:*", "cloudfront:*", "globalaccelerator:*", "health:*", "iam:*",
-                 "organizations:*", "route53:*", "sts:*", "support:*", "trustedadvisor:*", "waf:*"]
+# AWS Organizations SCP example "Deny access to AWS based on the requested AWS Region", in full.
+AWS_DOC_NOTACTION = [
+    "a4b:*", "acm:*", "aws-marketplace-management:*", "aws-marketplace:*", "aws-portal:*", "budgets:*", "ce:*",
+    "chime:*", "cloudfront:*", "config:*", "cur:*", "directconnect:*", "ec2:DescribeRegions",
+    "ec2:DescribeTransitGateways", "ec2:DescribeVpnGateways", "fms:*", "globalaccelerator:*", "health:*", "iam:*",
+    "importexport:*", "kms:*", "mobileanalytics:*", "networkmanager:*", "organizations:*", "pricing:*",
+    "route53:*", "route53domains:*", "route53-recovery-cluster:*", "route53-recovery-control-config:*",
+    "route53-recovery-readiness:*", "s3:CreateMultiRegionAccessPoint", "s3:DeleteMultiRegionAccessPoint",
+    "s3:DescribeMultiRegionAccessPointOperation", "s3:GetAccountPublicAccessBlock", "s3:GetBucketLocation",
+    "s3:GetMultiRegionAccessPoint", "s3:GetMultiRegionAccessPointPolicy",
+    "s3:GetMultiRegionAccessPointPolicyStatus", "s3:GetStorageLensConfiguration", "s3:GetStorageLensDashboard",
+    "s3:ListAllMyBuckets", "s3:ListMultiRegionAccessPoints", "s3:ListStorageLensConfigurations",
+    "s3:PutAccountPublicAccessBlock", "s3:PutMultiRegionAccessPointPolicy", "savingsplans:*", "shield:*",
+    "sts:*", "support:*", "trustedadvisor:*", "waf-regional:*", "waf:*", "wafv2:*", "wellarchitected:*"]
 
 
-def test_org_guardrail_documented_region_deny_with_principal_exemption_passes(aws, session, store):
-    # AWS's documented "deny access outside requested regions" SCP shape: NotAction of global services,
-    # StringNotEquals aws:RequestedRegion and an ArnNotLike aws:PrincipalARN exemption.
-    stmt = {"Sid": "DenyAllOutsideIndia", "Effect": "Deny", "NotAction": DOC_NOTACTION, "Resource": "*",
+def test_org_guardrail_aws_documented_region_deny_scp_passes(aws, session, store):
+    stmt = {"Sid": "DenyAllOutsideIndia", "Effect": "Deny", "NotAction": AWS_DOC_NOTACTION, "Resource": "*",
             "Condition": {"StringNotEquals": {"aws:RequestedRegion": ["ap-south-1", "ap-south-2"]},
-                          "ArnNotLike": {"aws:PrincipalARN": ["arn:aws:iam::*:role/BreakGlass"]}}}
+                          "ArnNotLike": {"aws:PrincipalARN": [
+                              "arn:aws:iam::*:role/Role1AllowedToBypassThisSCP",
+                              "arn:aws:iam::*:role/Role2AllowedToBypassThisSCP"]}}}
     assert _guard(aws, session, store, stmt) == ["pass"]
 
 
@@ -358,7 +370,9 @@ def test_org_guardrail_principal_tag_exemption_passes(aws, session, store):
     assert _guard(aws, session, store, stmt) == ["pass"]
 
 
-@pytest.mark.parametrize("not_action", [["ec2:*"], ["iam:*", "kms:*"], ["s3:*"], ["iam:*", "ec2:DescribeRegions"]])
+@pytest.mark.parametrize("not_action", [["ec2:*"], ["s3:*"], ["iam:*", "rds:*"], ["iam:*", "dynamodb:*"],
+                                        ["iam:*", "lambda:*"], ["iam:*", "s3:GetObject"],
+                                        AWS_DOC_NOTACTION + ["s3:*"]])
 def test_org_guardrail_notaction_outside_allowlist_fails(aws, session, store, not_action):
     stmt = {"Effect": "Deny", "NotAction": not_action, "Resource": "*", "Condition": COND}
     assert _guard(aws, session, store, stmt) == ["fail"]

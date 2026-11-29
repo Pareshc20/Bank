@@ -92,10 +92,23 @@ def _star(v) -> bool:
     return v == "*" or v == ["*"]
 
 
-# Global services whose actions may be exempted (NotAction) from a region-deny SCP: control-plane services
-# that only answer in us-east-1. Data services (kms, s3, ec2, ...) are deliberately absent.
-GLOBAL_SERVICES = frozenset({"iam", "organizations", "route53", "cloudfront", "sts", "support", "budgets", "waf",
-                             "health", "trustedadvisor", "account", "ce", "globalaccelerator"})
+# NotAction entries a region-deny SCP may exempt. This mirrors the NotAction list of AWS's published
+# Organizations SCP example "Deny access to AWS based on the requested AWS Region"; refresh it when AWS
+# updates that example. Entries must match exactly (case-insensitive): anything else, e.g. ec2:*, s3:*,
+# rds:*, dynamodb:*, lambda:* or s3:GetObject, means the SCP does not deny everything outside India.
+AWS_REGION_DENY_NOTACTION = frozenset(a.lower() for a in (
+    "a4b:*", "acm:*", "aws-marketplace-management:*", "aws-marketplace:*", "aws-portal:*", "budgets:*", "ce:*",
+    "chime:*", "cloudfront:*", "config:*", "cur:*", "directconnect:*", "ec2:DescribeRegions",
+    "ec2:DescribeTransitGateways", "ec2:DescribeVpnGateways", "fms:*", "globalaccelerator:*", "health:*", "iam:*",
+    "importexport:*", "kms:*", "mobileanalytics:*", "networkmanager:*", "organizations:*", "pricing:*",
+    "route53:*", "route53domains:*", "route53-recovery-cluster:*", "route53-recovery-control-config:*",
+    "route53-recovery-readiness:*", "s3:CreateMultiRegionAccessPoint", "s3:DeleteMultiRegionAccessPoint",
+    "s3:DescribeMultiRegionAccessPointOperation", "s3:GetAccountPublicAccessBlock", "s3:GetBucketLocation",
+    "s3:GetMultiRegionAccessPoint", "s3:GetMultiRegionAccessPointPolicy",
+    "s3:GetMultiRegionAccessPointPolicyStatus", "s3:GetStorageLensConfiguration", "s3:GetStorageLensDashboard",
+    "s3:ListAllMyBuckets", "s3:ListMultiRegionAccessPoints", "s3:ListStorageLensConfigurations",
+    "s3:PutAccountPublicAccessBlock", "s3:PutMultiRegionAccessPointPolicy", "savingsplans:*", "shield:*",
+    "sts:*", "support:*", "trustedadvisor:*", "waf-regional:*", "waf:*", "wafv2:*", "wellarchitected:*"))
 # Condition operators that only narrow who the deny applies to (exempt principals).
 PRINCIPAL_OPERATORS = frozenset({"ArnNotLike", "ArnNotEquals", "StringNotLike"})
 
@@ -106,8 +119,7 @@ def _as_list(v) -> list:
 
 def _global_only(not_action) -> bool:
     entries = _as_list(not_action)
-    return bool(entries) and all(isinstance(a, str) and a.split(":", 1)[0].lower() in GLOBAL_SERVICES
-                                 and ":" in a for a in entries)
+    return bool(entries) and all(isinstance(a, str) and a.lower() in AWS_REGION_DENY_NOTACTION for a in entries)
 
 
 def _principal_key(key: str) -> bool:
@@ -133,8 +145,8 @@ def _region_condition(cond: dict) -> list[str] | None:
 
 
 def _denies_outside_india(content: dict) -> bool:
-    """A Deny on every resource and (all actions, or all but global-service NotAction) unless the region is
-    Indian; principal exemptions (ArnNotLike/ArnNotEquals/StringNotLike on aws:PrincipalArn or
+    """A Deny on every resource and (all actions, or all but AWS's documented NotAction exemptions) unless
+    the region is Indian; principal exemptions (ArnNotLike/ArnNotEquals/StringNotLike on aws:PrincipalArn or
     aws:PrincipalTag/*) are allowed alongside the region condition."""
     stmts = content.get("Statement", [])
     for s in stmts if isinstance(stmts, list) else [stmts]:
