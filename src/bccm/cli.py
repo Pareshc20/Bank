@@ -158,10 +158,24 @@ def _scoped(ctx: click.Context, profile: Path):
         ctx.exit(1)
 
 
-def _reject_redacted(ctx: click.Context, redacted: bool) -> None:
-    if redacted:
-        click.echo("ERROR redaction not available")
+def _redactor(ctx: click.Context, redacted: bool):
+    """The Redactor for --redacted (exit 1 without a valid key), else None."""
+    if not redacted:
+        return None
+    from .outputs.redact import redactor_from_env
+
+    try:
+        return redactor_from_env()
+    except RuntimeError as e:
+        click.echo(f"ERROR {e}")
         ctx.exit(1)
+
+
+def _out_path(path: Path, redactor) -> Path:
+    """Redacted outputs carry a -redacted suffix on the name unless it is already there."""
+    if redactor is None or "-redacted" in path.name:
+        return path
+    return path.with_name(path.stem + "-redacted" + path.suffix)
 
 
 def _statuses(scoped, repo, store_spec: str | None):
@@ -185,9 +199,10 @@ def workbook(ctx: click.Context, profile: Path, out: Path, store_spec: str | Non
     """Write the audit workbook for PROFILE."""
     from .outputs import write_workbook
 
-    _reject_redacted(ctx, redacted)
+    red = _redactor(ctx, redacted)
+    out = _out_path(out, red)
     repo, scoped = _scoped(ctx, profile)
-    write_workbook(scoped, repo, out, statuses=_statuses(scoped, repo, store_spec))
+    write_workbook(scoped, repo, out, statuses=_statuses(scoped, repo, store_spec), redactor=red)
     click.echo(f"wrote {out}")
 
 
@@ -201,9 +216,10 @@ def gap_report_cmd(ctx: click.Context, profile: Path, store_spec: str, out: Path
     """Write the gap report for PROFILE from the evidence store."""
     from .outputs import write_gap_report
 
-    _reject_redacted(ctx, redacted)
+    red = _redactor(ctx, redacted)
+    out = _out_path(out, red)
     repo, scoped = _scoped(ctx, profile)
-    write_gap_report(scoped, repo, _statuses(scoped, repo, store_spec), out)
+    write_gap_report(scoped, repo, _statuses(scoped, repo, store_spec), out, red)
     click.echo(f"wrote {out}")
 
 
@@ -217,9 +233,27 @@ def evidence_index_cmd(ctx: click.Context, profile: Path, store_spec: str, out: 
     """Write the evidence-pack index for PROFILE from the evidence store."""
     from .outputs import write_evidence_index
 
-    _reject_redacted(ctx, redacted)
+    red = _redactor(ctx, redacted)
+    out = _out_path(out, red)
     repo, scoped = _scoped(ctx, profile)
-    write_evidence_index(scoped, repo, _statuses(scoped, repo, store_spec), out)
+    write_evidence_index(scoped, repo, _statuses(scoped, repo, store_spec), out, red)
+    click.echo(f"wrote {out}")
+
+
+@main.command("grc-export")
+@click.argument("profile", type=click.Path(exists=True, dir_okay=False, path_type=Path))
+@click.option("--store", "store_spec", required=True, help="Evidence store: a directory or s3://bucket/prefix.")
+@click.option("-o", "--output", "out", required=True, type=click.Path(file_okay=False, path_type=Path))
+@click.option("--redacted", is_flag=True, help="Redact account and resource identifiers.")
+@click.pass_context
+def grc_export_cmd(ctx: click.Context, profile: Path, store_spec: str, out: Path, redacted: bool) -> None:
+    """Write CSV/JSONL files for a GRC tool from the evidence store."""
+    from .outputs import write_grc_export
+
+    red = _redactor(ctx, redacted)
+    out = _out_path(out, red)
+    repo, scoped = _scoped(ctx, profile)
+    write_grc_export(scoped, repo, _statuses(scoped, repo, store_spec), out, red)
     click.echo(f"wrote {out}")
 
 

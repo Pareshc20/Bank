@@ -62,4 +62,6 @@ def write_gap_report(scoped: ScopedControlSet, repo: Repo, statuses, out: Path, 
         ws.column_dimensions[col].width = w
 
     Path(out).parent.mkdir(parents=True, exist_ok=True)
+    if redactor:
+        redactor.sheet_values(wb)
     wb.save(out)

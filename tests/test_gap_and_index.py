@@ -137,7 +137,7 @@ def test_no_output_claims_compliance(mini, tmp_path):
     assert not FORBIDDEN.search(text(tmp_path / "w.xlsx"))
 
 
-def test_cli_commands_and_redacted_refused(mini, tmp_path):
+def test_cli_commands(mini, tmp_path):
     repo_dir, repo, scoped = mini
     store = LocalStore(tmp_path / "store")
     from bccm.evidence.model import RunMeta
@@ -154,11 +154,6 @@ def test_cli_commands_and_redacted_refused(mini, tmp_path):
     out = tmp_path / "w.xlsx"
     res = run.invoke(main, base + ["workbook", prof, "--store", str(tmp_path / "store"), "-o", str(out)])
     assert res.exit_code == 0 and out.exists()
-    for args in (["gap-report", prof, "--store", str(tmp_path / "store")], ["evidence-index", prof, "--store", str(tmp_path / "store")],
-                 ["workbook", prof]):
-        res = run.invoke(main, base + args + ["-o", str(tmp_path / "x.xlsx"), "--redacted"])
-        assert res.exit_code == 1 and "redaction not available" in res.output
-    assert not (tmp_path / "x.xlsx").exists()
 
 
 def test_gap_report_orders_all_statuses_and_next_actions(real, tmp_path):

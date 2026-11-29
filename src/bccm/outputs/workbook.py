@@ -104,4 +104,6 @@ def write_workbook(scoped: ScopedControlSet, repo: Repo, out: Path, statuses=Non
         ws.append([n["control_id"], n["reason"], n["clause_ref"], n["overlay"]])
 
     Path(out).parent.mkdir(parents=True, exist_ok=True)
+    if redactor:
+        redactor.sheet_values(wb)
     wb.save(out)

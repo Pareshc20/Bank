@@ -13,9 +13,9 @@ from .workbook import _header
 def _locations(cs, redactor) -> str:
     seen: list[str] = []
     for r in cs.records:
-        item = r.run_id + (f" {r.raw_artefact_uri}" if r.raw_artefact_uri else "")
-        if redactor:
-            item = redactor(item)
+        uri = redactor.token(r.raw_artefact_uri, "resource") if redactor and r.raw_artefact_uri \
+            else r.raw_artefact_uri
+        item = r.run_id + (f" {uri}" if uri else "")
         if item not in seen:
             seen.append(item)
     return "; ".join(seen)
@@ -40,4 +40,6 @@ def write_evidence_index(scoped: ScopedControlSet, repo: Repo, statuses, out: Pa
     for col, w in zip("ABCDEFGH", (14, 16, 16, 14, 14, 30, 26, 80)):
         ws.column_dimensions[col].width = w
     Path(out).parent.mkdir(parents=True, exist_ok=True)
+    if redactor:
+        redactor.sheet_values(wb)
     wb.save(out)
