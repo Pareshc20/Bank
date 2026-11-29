@@ -17,3 +17,7 @@ jobs:
       - run: pip install -e '.[dev]'
       - run: pytest
       - run: bccm validate
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: node --test portal/tests/logic.test.mjs
