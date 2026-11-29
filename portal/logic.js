@@ -76,19 +76,24 @@
       if (!cur || r.run_id > cur.run_id) latest.set(key, { run_id: r.run_id, recs: [r] });
       else if (r.run_id === cur.run_id) cur.recs.push(r);
     }
+    // Every in-scope control with any automated record in its newest run(s) gets an entry, so a newer scan
+    // whose newest run only says not_assessed/supporting is not skipped in favour of an older scan's result.
     const byControl = {};
     for (const { recs } of latest.values()) {
       for (const r of recs) {
+        const c = (byControl[r.control_id] ||= { results: new Set(), failCount: 0, latest: "", latestAny: "" });
+        if (r.checked_at > c.latestAny) c.latestAny = r.checked_at;
         if (!CHECK_RESULTS.includes(r.result)) continue;
-        const c = (byControl[r.control_id] ||= { results: new Set(), failCount: 0, latest: "" });
         c.results.add(r.result);
         if (r.result === "fail") c.failCount++;
         if (r.checked_at > c.latest) c.latest = r.checked_at;
       }
     }
     for (const [id, c] of Object.entries(byControl)) {
-      const result = c.results.has("fail") ? "fail" : c.results.has("error") ? "error" : "pass";
-      byControl[id] = { result, failCount: c.failCount, latest: c.latest };
+      const result = c.results.size === 0 ? "not_assessed"
+        : c.results.has("fail") ? "fail" : c.results.has("error") ? "error" : "pass";
+      // latest: newest decisive result (drives staleness, as in bccm.status); else newest record of the run.
+      byControl[id] = { result, failCount: c.failCount, latest: c.latest || c.latestAny };
     }
     return { byControl, ignored };
   }
@@ -102,7 +107,7 @@
   // True when the automated result is older than the control's frequency window (event: never).
   function automatedStale(control, scan, now) {
     const window = WINDOW_DAYS[control.frequency];
-    return !!(scan && scan.result && window !== undefined && scan.latest && ageDays(scan.latest.slice(0, 10), now) > window);
+    return !!(scan && CHECK_RESULTS.includes(scan.result) && window !== undefined && scan.latest && ageDays(scan.latest.slice(0, 10), now) > window);
   }
 
   function status(control, scan, attestations, now) {
@@ -110,7 +115,7 @@
     const window = WINDOW_DAYS[control.frequency];
     const fresh = atts.some((a) => window === undefined || ageDays(a.attested_on, now) <= window);
     const stale = atts.length > 0 && !fresh;
-    let s = scan && scan.result;
+    let s = scan && scan.result !== "not_assessed" ? scan.result : undefined;
     // Automated results older than the control's frequency window are stale.
     if (control.automation !== "manual" && automatedStale(control, scan, now)) s = "stale";
     if (control.automation === "automatable") return s || "not_assessed";

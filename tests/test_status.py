@@ -226,6 +226,16 @@ SCENARIOS = {
     "partial-event": ("partial", "event", [(1, "a1", "pass", "p1")], ["2026-11-20"]),
     "partial-newer-na": ("partial", "monthly", [(20, "a1", "fail", "p1"), (28, "a1", "not_assessed", "p1")],
                          ["2026-11-20"]),
+    "fresh-na-account-old-pass-account": ("automatable", "daily",
+                                          [(28, "a1", "not_assessed", "p1"), (20, "a2", "pass", "p1")], []),
+    # 5th element: index of the exported file (portal scan) the record is in; the portal merges scans.
+    "two-scans-older-pass-newer-history-na": ("automatable", "daily",
+                                              [(27, "a1", "pass", "p1", 0), (27, "a1", "pass", "p1", 1),
+                                               (28, "a1", "not_assessed", "p1", 1)], []),
+    "two-scans-older-pass-newer-na-only": ("automatable", "daily",
+                                           [(27, "a1", "pass", "p1", 0), (28, "a1", "not_assessed", "p1", 1)], []),
+    "two-scans-partial": ("partial", "monthly", [(20, "a1", "pass", "p1", 0), (28, "a1", "supporting", "p1", 1)],
+                          ["2026-11-20"]),
 }
 
 
@@ -240,23 +250,30 @@ def test_run_level_status_matches_portal(real, mini):
     for name, (automation, freq, runs, atts) in SCENARIOS.items():
         which, cid = cids[(automation, freq)]
         repo, scoped = real if which == "real" else mini
-        recs = []
-        for day, account, result, policy in runs:
+        recs, scans = [], {}
+        for day, account, result, policy, *where in runs:
             d = f"2026-11-{day:02d}"
-            recs.append(rec(cid, result, run=f"{d.replace('-', '')}T010000Z", at=f"{d}T01:00:00Z",
-                            account=account, policy=policy, resource="r" if result == "fail" else None))
+            r = rec(cid, result, run=f"{d.replace('-', '')}T010000Z", at=f"{d}T01:00:00Z",
+                    account=account, policy=policy, resource="r" if result == "fail" else None)
+            if r not in recs:  # the same run exported in two files is one set of records to bccm
+                recs.append(r)
+            scans.setdefault(where[0] if where else 0, []).append(r.to_dict())
         recs += [att(cid, a + "T00:00:00Z") for a in atts]
         got.append(status_of(scoped, repo, recs, cid))
         payload.append({"automation": automation, "frequency": freq, "cid": cid,
-                        "records": [r.to_dict() for r in recs if r.collector != "manual"],
+                        "scans": [scans[k] for k in sorted(scans)],
                         "atts": [{"attested_on": a} for a in atts]})
     js = """
 const P = require(process.argv[1]);
 const cases = JSON.parse(process.argv[2]);
 const now = new Date(process.argv[3]);
+// Same merge as portal/template.html compute(): newest scan (by latest result) that has the control wins.
 console.log(JSON.stringify(cases.map((c) => {
-  const agg = P.aggregate(c.records, new Set([c.cid]));
-  return P.status({automation: c.automation, frequency: c.frequency}, agg.byControl[c.cid], c.atts, now);
+  const scans = c.scans.map((recs) => P.aggregate(recs, new Set([c.cid])).byControl);
+  const recency = (b) => Object.values(b).reduce((m, v) => (v.latest > m ? v.latest : m), "");
+  const ordered = [...scans].sort((a, b) => recency(b).localeCompare(recency(a)));
+  const scan = ordered.map((b) => b[c.cid]).find(Boolean);
+  return P.status({automation: c.automation, frequency: c.frequency}, scan, c.atts, now);
 })));
 """
     out = subprocess.run(["node", "-e", js, str(REAL / "portal" / "logic.js"), json.dumps(payload),
@@ -267,3 +284,6 @@ console.log(JSON.stringify(cases.map((c) => {
     assert expected["pass-then-not-assessed"] == "not_assessed"
     assert expected["stale-pass"] == "stale"
     assert expected["per-account"] == "fail"
+    assert expected["fresh-na-account-old-pass-account"] == "stale"
+    assert expected["two-scans-older-pass-newer-history-na"] == "not_assessed"
+    assert expected["two-scans-older-pass-newer-na-only"] == "not_assessed"

@@ -419,7 +419,7 @@ function cleanScan(d){
   if(!d||typeof d!=="object"||typeof d.imported_at!=="string"||!d.byControl||typeof d.byControl!=="object")return null;
   const by={};
   for(const [id,v] of Object.entries(d.byControl)){
-    if(!CTL_ID.test(id)||!v||!["pass","fail","error"].includes(v.result))continue;
+    if(!CTL_ID.test(id)||!v||!["pass","fail","error","not_assessed"].includes(v.result))continue;
     by[id]={result:v.result,failCount:Math.max(0,Math.floor(Number(v.failCount)||0)),latest:typeof v.latest==="string"?v.latest:d.imported_at};
   }
   return {imported_at:d.imported_at,imported_by:str(d.imported_by,100)||null,file_sha256:HEX64.test(d.file_sha256)?d.file_sha256:"",records:Math.floor(Number(d.records)||0),ignored:Math.floor(Number(d.ignored)||0),sample:d.sample===true,byControl:by};
@@ -619,9 +619,9 @@ async function handleScanText(text,sample){
   const agg=P.aggregate(res.records,ids);
   const n=Object.keys(agg.byControl).length;
   if(!n){out.innerHTML=`<div class="msg err">No results in this file match the controls in scope for ${esc(S.profile.bank_name)}.</div>`;return}
-  const counts={pass:0,fail:0,error:0};Object.values(agg.byControl).forEach(x=>counts[x.result]++);
+  const counts={pass:0,fail:0,error:0,not_assessed:0};Object.values(agg.byControl).forEach(x=>counts[x.result]++);
   S.pendingScan={byControl:agg.byControl,records:res.records.length,ignored:agg.ignored,file_sha256:await sha256Hex(new TextEncoder().encode(text)),sample:!!sample};
-  out.innerHTML=`<div class="msg ${sample?"info":"ok"}"><strong>${sample?"Sample scan ready":"File checked"}.</strong> ${res.records.length} records covering ${n} controls: ${counts.pass} passing, ${counts.fail} failing, ${counts.error} with collection errors.${agg.ignored?` ${agg.ignored} records for controls outside this bank's scope were ignored.`:""}${sample?" This is sample data, not your bank's results.":""}</div>`;
+  out.innerHTML=`<div class="msg ${sample?"info":"ok"}"><strong>${sample?"Sample scan ready":"File checked"}.</strong> ${res.records.length} records covering ${n} controls: ${counts.pass} passing, ${counts.fail} failing, ${counts.error} with collection errors${counts.not_assessed?`, ${counts.not_assessed} not assessed in the latest run`:""}.${agg.ignored?` ${agg.ignored} records for controls outside this bank's scope were ignored.`:""}${sample?" This is sample data, not your bank's results.":""}</div>`;
   $("savescan").hidden=S.mode==="readonly";
 }
 $("scanfile").addEventListener("change",async e=>{const f=e.target.files[0];if(!f)return;if(f.size>20*1024*1024){$("i-result").innerHTML='<div class="msg err">This file is larger than 20 MB. Export only the evidence records for this bank.</div>';return}await handleScanText(await f.text(),false);e.target.value=""});

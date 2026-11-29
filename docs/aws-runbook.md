@@ -198,9 +198,11 @@ like this:
 - `not_assessed` means nothing has been collected for the control.
 
 For each control and account, the newest collection run that produced any record for it wins, and replaces
-everything older: a later `pass` replaces an earlier `fail` (and the other way round), a clean run clears an
-earlier `error`, and a run that no longer reports a check leaves the control `not_assessed` rather than
-keeping an old `pass`.
+everything older: a later `pass` replaces an earlier `fail` (and the other way round), and a clean run clears an
+earlier `error`. The control is `not_assessed` for that account only when the newest run has no `pass`, `fail`
+or `error` for it (for example, the service is off): an old `pass` is not kept. If one check disappears while
+other checks for the same control and account still report in the newest run, the result comes from those
+other checks.
 The evidence index lists every item with its hash:
 
 ```sh

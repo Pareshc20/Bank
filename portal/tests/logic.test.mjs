@@ -86,7 +86,7 @@ test("error beats pass, fail beats error", () => {
   const b = P.aggregate([rec({ control_id: "CTL-A-001", result: "error", run_id: "r", policy_id: "p1" }), rec({ control_id: "CTL-A-001", result: "fail", run_id: "r", policy_id: "p2", resource_id: "res-1" })], ids);
   assert.equal(b.byControl["CTL-A-001"].result, "fail");
   const c = P.aggregate([rec({ control_id: "CTL-A-001", result: "supporting", run_id: "r" })], ids);
-  assert.equal(c.byControl["CTL-A-001"], undefined);
+  assert.equal(c.byControl["CTL-A-001"].result, "not_assessed"); // entry kept so an older scan cannot win
 });
 
 
@@ -96,7 +96,9 @@ test("run-level latest wins per control, cloud and account", () => {
   const transient = P.aggregate([run("25", { result: "error", policy_id: null, region: null }), run("26", { result: "pass" }), run("27", { result: "pass" }), run("28", { result: "pass" })], ids);
   assert.equal(transient.byControl["CTL-A-001"].result, "pass");
   const vanished = P.aggregate([run("27", { result: "pass" }), run("28", { result: "not_assessed", policy_id: "p2" })], ids);
-  assert.equal(vanished.byControl["CTL-A-001"], undefined);
+  assert.equal(vanished.byControl["CTL-A-001"].result, "not_assessed");
+  assert.equal(P.status(ctl(), vanished.byControl["CTL-A-001"], [], new Date("2026-11-29T00:00:00Z")), "not_assessed");
+  assert.equal(P.automatedStale(ctl(), { result: "not_assessed", latest: "2020-01-01T00:00:00Z" }, new Date("2026-11-29T00:00:00Z")), false);
   const perAccount = P.aggregate([run("28", { result: "pass" }), run("27", { result: "fail", account: "acct-2", resource_id: "res-1" })], ids);
   assert.equal(perAccount.byControl["CTL-A-001"].result, "fail");
   const manual = P.aggregate([run("20", { result: "fail", resource_id: "res-1" }), run("28", { result: "manual_attested", collector: "manual" })], ids);
