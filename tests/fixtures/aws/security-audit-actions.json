@@ -1,8 +1,8 @@
 {
+"_source": "UNVERIFIED snapshot. Downloaded 2026-11-29 from a third-party mirror of AWS managed policies (https://raw.githubusercontent.com/z0ph/MAMIP/master/policies/SecurityAudit), not from AWS directly; it reports PolicyVersion v95 created 2026-11-13T14:07:08+00:00. The Allow actions of all statements were flattened into `actions`. Re-check with `aws iam get-policy-version --policy-arn arn:aws:iam::aws:policy/SecurityAudit --version-id v95` before relying on it.",
 "policy_arn": "arn:aws:iam::aws:policy/SecurityAudit",
 "version_id": "v95",
 "version_date": "2026-11-13T14:07:08+00:00",
-"source": "AWS managed policy SecurityAudit, Allow actions flattened; snapshot for offline tests",
 "actions": [
 "a4b:ListSkills",
 "access-analyzer:CheckAccessNotGranted",

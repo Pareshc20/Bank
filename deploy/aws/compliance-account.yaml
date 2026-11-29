@@ -250,10 +250,6 @@ Resources:
             Effect: Allow
             Action: s3:ListBucket
             Resource: !GetAtt EvidenceBucket.Arn
-          - Sid: RedactionKey
-            Effect: Allow
-            Action: secretsmanager:GetSecretValue
-            Resource: !Ref RedactionKeySecret
 
   ExecutionRole:
     Type: AWS::IAM::Role

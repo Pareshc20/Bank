@@ -32,7 +32,7 @@ It creates:
   - The bucket and the key are kept (`Retain`) when the stack is deleted. Locked object versions cannot be removed before their retention ends, even by the root user.
 - **Redaction key.** A Secrets Manager secret holding a generated 64-character hex key (32 bytes).
   - ECS injects it into the container as `BCCM_REDACTION_KEY`, through the task definition's `Secrets`.
-  - Only the execution role and the task role may read it.
+  - Only the task execution role may read it. The task role has no Secrets Manager access.
   - Do not rotate or replace it unless you mean to. A new key changes every redaction token, so tokens in earlier reports no longer match.
 - **Runtime.** An ECR repository (immutable tags, scan on push), an ECS cluster, a Fargate task definition and an EventBridge schedule.
   - The task runs `deploy/aws/entrypoint.py`, which:
@@ -46,7 +46,6 @@ It creates:
 - **Task role.**
   - `sts:AssumeRole` on `arn:aws:iam::*:role/bccm-readonly`, only when `aws:PrincipalOrgID` equals `OrgId`.
   - `s3:PutObject`, `s3:GetObject` and `s3:ListBucket` on the evidence bucket only.
-  - `secretsmanager:GetSecretValue` on the redaction-key secret only.
   - The KMS key policy lets this role use the key only through S3 (`kms:ViaService`).
 - **Logs.** A CloudWatch log group, encrypted with the same key, with 365-day retention.
 
@@ -86,7 +85,9 @@ The role trusts only that task role. Its permissions:
   | `elasticfilesystem:ListTagsForResource` | `ctl-dl-001-efs-outside-india`, `ctl-kms-001-efs-unencrypted` (c7n `aws.efs` tag augment) |
   | `macie2:GetMacieSession` | native collector `macie-status` (CTL-DLC-001) |
 
-  `tests/test_deploy_aws.py::test_member_role_covers_check_permissions` checks the coverage. It takes every permission c7n declares for the custodian policies, plus the native collectors' API calls, and checks each one against a snapshot of SecurityAudit (`tests/fixtures/aws/security-audit-actions.json`) plus this inline policy. Refresh the snapshot when AWS changes the managed policy.
+  `tests/test_deploy_aws.py::test_member_role_covers_check_permissions` checks the coverage. It takes every permission c7n declares for the custodian policies, plus the native collectors' API calls, and checks each one against a snapshot of SecurityAudit (`tests/fixtures/aws/security-audit-actions.json`) plus this inline policy. It also checks that no needed action falls under the explicit Deny below.
+
+  **The snapshot is unverified.** It was taken from a third-party mirror of AWS managed policies, not from AWS directly; its `_source` field says where it came from. Before relying on it, compare it with `aws iam get-policy-version --policy-arn arn:aws:iam::aws:policy/SecurityAudit --version-id v95` (or the current default version), and refresh it when AWS changes the managed policy.
 - **An explicit `Deny` on data-plane reads:** `s3:GetObject`, `dynamodb:GetItem`, `dynamodb:Query`, `dynamodb:Scan`, `secretsmanager:GetSecretValue`, `kms:Decrypt`, `rds-data:*` and `ssm:GetParameter*`. The `Deny` applies even if SecurityAudit or another policy ever allows them.
 
 Organisation-level checks (`org-region-guardrail`) need Organizations read access. They report `not_assessed` unless the role is also deployed in the management account or in a delegated administrator account.

@@ -296,19 +296,17 @@ def test_task_role_s3_scoped_to_evidence_bucket():
                        for r in as_list(s["Resource"]))
 
 
-def test_task_role_assume_role_and_secret_scoped():
+def test_task_role_assume_role_scoped_and_no_secret_access():
     tpl = compliance()
     stmts = task_role_statements(tpl)
     allowed = {a for s in stmts if s["Effect"] == "Allow" for a in as_list(s["Action"])}
-    assert allowed == {"sts:AssumeRole", "s3:PutObject", "s3:GetObject", "s3:ListBucket",
-                       "secretsmanager:GetSecretValue"}
+    assert allowed == {"sts:AssumeRole", "s3:PutObject", "s3:GetObject", "s3:ListBucket"}
     (assume,) = [s for s in stmts if "sts:AssumeRole" in as_list(s["Action"])]
     assert as_list(assume["Action"]) == ["sts:AssumeRole"]
     assert as_list(assume["Resource"]) == ["arn:aws:iam::*:role/bccm-readonly"]
     assert assume["Condition"] == {"StringEquals": {"aws:PrincipalOrgID": {"Ref": "OrgId"}}}
-    (sec,) = [s for s in stmts if "secretsmanager:GetSecretValue" in as_list(s["Action"])]
-    (secret_id,) = resources(tpl, "AWS::SecretsManager::Secret")
-    assert as_list(sec["Resource"]) == [{"Ref": secret_id}]
+    # The redaction key is injected by the execution role (task definition Secrets); the task role never reads it.
+    assert not [a for st in stmts for a in as_list(st["Action"]) if a.lower().startswith("secretsmanager:")]
     assert not task_role(tpl)["Properties"].get("ManagedPolicyArns")
 
 
@@ -370,7 +368,14 @@ def _custodian_permissions() -> set[str]:
 
 
 def test_member_role_covers_check_permissions():
+    """Every permission the checks need is granted by SecurityAudit or the inline policy, and none is denied.
+
+    The SecurityAudit fixture is an UNVERIFIED snapshot taken from a third-party mirror (see its `_source`), not
+    from AWS directly. Re-check it with `aws iam get-policy-version --policy-arn
+    arn:aws:iam::aws:policy/SecurityAudit --version-id <v>` before relying on it.
+    """
     snapshot = json.loads((ROOT / "tests" / "fixtures" / "aws" / "security-audit-actions.json").read_text())
+    assert "unverified" in snapshot["_source"].lower() and snapshot["version_id"] in snapshot["_source"]
     granted = [a.lower() for a in snapshot["actions"]]
     inline = {a.lower() for s in inline_statements(member_role()) if s["Effect"] == "Allow"
               for a in as_list(s["Action"])}
@@ -378,6 +383,10 @@ def test_member_role_covers_check_permissions():
     missing = sorted(a for a in needed
                      if a.lower() not in inline and not any(fnmatch.fnmatchcase(a.lower(), g) for g in granted))
     assert not missing, f"not granted by SecurityAudit or the inline policy: {missing}"
+    # No action a check needs may fall under the explicit data-plane Deny (Deny would win and break the check).
+    deny = DATA_DENY | {a for s in inline_statements(member_role()) if s["Effect"] == "Deny" for a in as_list(s["Action"])}
+    denied = sorted(a for a in needed if any(fnmatch.fnmatchcase(a.lower(), d.lower()) for d in deny))
+    assert not denied, f"needed by checks but explicitly denied: {denied}"
     # The inline policy only adds what SecurityAudit lacks.
     redundant = sorted(a for a in inline if any(fnmatch.fnmatchcase(a, g) for g in granted))
     assert not redundant
@@ -436,6 +445,10 @@ def test_dockerfile():
     pinned = {r.split("==")[0].lower() for r in reqs}
     for dep in ("pyyaml", "ruamel.yaml", "jsonschema", "click", "openpyxl", "python-docx", "boto3", "c7n"):
         assert dep in pinned, dep
+    # The image does an editable install with --no-build-isolation: setuptools < 70.1 needs a separate `wheel`.
+    versions = {r.split("==")[0].lower(): r.split("==")[1] for r in reqs}
+    st = tuple(int(x) for x in versions["setuptools"].split(".")[:2])
+    assert st >= (70, 1) or "wheel" in versions, versions["setuptools"]
     ignore = (ROOT / ".dockerignore").read_text().splitlines()
     for entry in (".git", ".superpowers", "out", "tests"):
         assert entry in ignore, entry
