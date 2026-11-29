@@ -18,7 +18,7 @@ Read these limits first.
 - **Permissions fixture.** The SecurityAudit snapshot used in the tests
   (`tests/fixtures/aws/security-audit-actions.json`) is an unverified copy from a third-party mirror. Re-check
   it against AWS before relying on the member role's coverage (see step 4).
-- **Container image.** The Dockerfile has not been built in CI. Build it yourself in step 2 and run it once
+- **Container image.** The Dockerfile has not been built in CI. Build it yourself in step 3 and run it once
   (step 7) before trusting a schedule.
 - **Clauses.** Every clause ships `unverified` until counsel verifies it. Outputs show a status and a
   verification state. They are not a certification.
@@ -39,22 +39,14 @@ It prints `release verified` or exits 1. Do not continue on a failure. Then unpa
 tar -xzf ./bccm-release/bccm-0.2.0.tar.gz
 ```
 
-## 2. Build and push the image
+## 2. Deploy the compliance account stack
 
-Work from the unpacked directory. The compliance stack (step 3) creates the ECR repository, so deploy it first
-with a placeholder or the first image digest, then push and update `ImageUri`.
-
-```sh
-docker build -t bccm .
-docker tag bccm <RepositoryUri>:0.2.0
-docker push <RepositoryUri>:0.2.0
-```
-
-The repository has immutable tags. Reference the image by digest in `ImageUri`
-(`<RepositoryUri>@sha256:<digest>`). The Dockerfile has not been built in CI, so treat the first build as
-untested and fix any build problem before the first run.
-
-## 3. Deploy the compliance account stack
+`ImageUri` has no default and the ECR repository is created by this same stack, so the real image does not
+exist yet. The order is: deploy with a placeholder `ImageUri`, push the real image (step 3), then update the
+stack with the same parameters plus the real digest URI (step 3). The schedule is created enabled, so any
+scheduled run before the update fails because the placeholder image cannot be pulled. The failure changes
+nothing in the accounts. To avoid noise, set `ScheduleExpression` to a time after you expect to finish, or
+do steps 2 and 3 in one sitting.
 
 In the bank's dedicated compliance account, in `ap-south-1` or `ap-south-2`. Use private subnets with a NAT
 gateway (see the limits above).
@@ -62,7 +54,7 @@ gateway (see the limits above).
 ```sh
 aws cloudformation deploy --region ap-south-1 --stack-name bccm \
   --template-file deploy/aws/compliance-account.yaml --capabilities CAPABILITY_IAM \
-  --parameter-overrides EvidenceRetentionDays=2555 ImageUri=<repo-uri>@sha256:<digest> \
+  --parameter-overrides EvidenceRetentionDays=2555 ImageUri=placeholder.invalid/bccm:pending \
     OrgId=o-xxxxxxxxxx ProfileS3Key=config/profile.yaml \
     BreakGlassRoleArn=arn:aws:iam::<compliance-account>:role/<break-glass> \
     VpcId=vpc-xxxxxxxx SubnetIds=subnet-xxxxxxxx,subnet-yyyyyyyy
@@ -71,10 +63,40 @@ aws cloudformation deploy --region ap-south-1 --stack-name bccm \
 The evidence bucket uses Object Lock in COMPLIANCE mode, so the retention you choose cannot be shortened
 later. Choose it with the bank's records policy.
 
+## 3. Build, push and set the real image
+
+Work from the unpacked release directory. Read the `RepositoryUri` output of the stack
+(`<account>.dkr.ecr.<region>.amazonaws.com/<repo>`), log in to that registry, then build and push.
+
+```sh
+aws cloudformation describe-stacks --region ap-south-1 --stack-name bccm \
+  --query "Stacks[0].Outputs[?OutputKey=='RepositoryUri'].OutputValue" --output text
+aws ecr get-login-password --region ap-south-1 | docker login --username AWS --password-stdin <account>.dkr.ecr.ap-south-1.amazonaws.com
+docker build -t bccm .
+docker tag bccm <RepositoryUri>:0.2.0
+docker push <RepositoryUri>:0.2.0
+```
+
+The repository has immutable tags. Take the digest from the push output (or
+`aws ecr describe-images`) and update the stack with the same parameters as step 2, changing only
+`ImageUri` to `<RepositoryUri>@sha256:<digest>`:
+
+```sh
+aws cloudformation deploy --region ap-south-1 --stack-name bccm \
+  --template-file deploy/aws/compliance-account.yaml --capabilities CAPABILITY_IAM \
+  --parameter-overrides EvidenceRetentionDays=2555 ImageUri=<RepositoryUri>@sha256:<digest> \
+    OrgId=o-xxxxxxxxxx ProfileS3Key=config/profile.yaml \
+    BreakGlassRoleArn=arn:aws:iam::<compliance-account>:role/<break-glass> \
+    VpcId=vpc-xxxxxxxx SubnetIds=subnet-xxxxxxxx,subnet-yyyyyyyy
+```
+
+The Dockerfile has not been built in CI, so treat the first build as untested and fix any build problem
+before the first run.
+
 ## 4. Deploy the member role to the in-scope accounts
 
 Deploy `deploy/aws/member-readonly-role.yaml` as a CloudFormation StackSet to every account in the profile's
-`in_scope_accounts`, in `ap-south-1`. Set `ComplianceTaskRoleArn` to the `TaskRoleArn` output of step 3 and
+`in_scope_accounts`, in `ap-south-1`. Set `ComplianceTaskRoleArn` to the `TaskRoleArn` output of step 2 and
 use `CAPABILITY_NAMED_IAM`.
 
 The role grants read actions only (the AWS managed policy `SecurityAudit` plus a short inline list) and
@@ -89,7 +111,8 @@ If the current version differs, tell the vendor. The test fixture is an unverifi
 
 ## 5. Upload the engagement profile
 
-The profile lists the in-scope accounts, regions, clouds, bank type and activities. Check it first with
+Replace the placeholder account IDs in the sample profile (`111111111111`) with the bank's real in-scope
+accounts. The profile lists the in-scope accounts, regions, clouds, bank type and activities. Check it first with
 `bccm resolve`, then upload it to the bucket key you passed as `ProfileS3Key`.
 
 ```sh
@@ -106,8 +129,19 @@ only under the bank's own change approval. Without the services they read, the r
 
 ## 7. Run once manually
 
-Run the scheduled task once from the ECS console (or `aws ecs run-task`) before relying on the schedule, so
-that problems with the image, egress or roles show up while you are watching. The task:
+Run the scheduled task once before relying on the schedule, so
+that problems with the image, egress or roles show up while you are watching. Use the ECS console, or the CLI. The cluster is the `ClusterArn` output. The task definition family is
+`bccm-collect-<stack-name>` (`aws ecs list-task-definitions` shows it). The subnets are the `SubnetIds` you
+deployed with. The security group is the stack's `TaskSecurityGroup` resource (`aws cloudformation
+describe-stack-resources --stack-name bccm --logical-resource-id TaskSecurityGroup`).
+
+```sh
+aws ecs run-task --region ap-south-1 --launch-type FARGATE --cluster <ClusterArn> \
+  --task-definition bccm-collect-bccm \
+  --network-configuration "awsvpcConfiguration={subnets=[subnet-xxxxxxxx,subnet-yyyyyyyy],securityGroups=[<TaskSecurityGroup id>],assignPublicIp=DISABLED}"
+```
+
+The task:
 
 1. downloads the profile;
 2. runs `bccm collect aws`, which writes raw evidence to the bucket;
@@ -115,9 +149,11 @@ that problems with the image, egress or roles show up while you are watching. Th
 4. uploads them to `s3://<evidence-bucket>/reports/<IST date>/`.
 
 To run the same steps by hand from a machine with access to the bucket and the redaction key
-(`BCCM_REDACTION_KEY`, hex, at least 32 bytes):
+(`BCCM_REDACTION_KEY`, hex, at least 32 bytes; the stack's secret holds the key, and for a trial run you can
+use your own):
 
 ```sh
+export BCCM_REDACTION_KEY=$(python -c 'import secrets; print(secrets.token_hex(32))')   # trial only
 bccm collect aws profile.yaml --store s3://<evidence-bucket>/evidence
 ```
 
@@ -178,7 +214,7 @@ The redacted `evidence.jsonl` in the GRC export can be imported into the Complia
 ## 10. Upgrade
 
 1. Verify the new release signature (step 1).
-2. Build the new image, push it, and note the digest (step 2).
+2. Log in to ECR, build the new image, push it, and note the digest (step 3).
 3. Redeploy `compliance-account.yaml` with the new template and the new `ImageUri`, keeping every other
    parameter. Redeploy `member-readonly-role.yaml` only if the release notes say the role changed.
 4. Run once manually (step 7).
