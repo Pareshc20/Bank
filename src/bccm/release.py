@@ -33,13 +33,21 @@ def _files(repo_root: Path) -> list[Path]:
     found: set[Path] = set()
     for item in INCLUDE:
         p = repo_root / item
+        if p.is_symlink():
+            raise ValueError(f"symlink not allowed in release: {item}")
         if p.is_file():
             found.add(Path(item))
         elif p.is_dir():
             for f in p.rglob("*"):
                 rel = f.relative_to(repo_root)
-                if f.is_file() and not _excluded(rel):
+                if _excluded(rel):
+                    continue
+                if f.is_symlink():
+                    raise ValueError(f"symlink not allowed in release: {rel.as_posix()}")
+                if f.is_file():
                     found.add(rel)
+        else:
+            raise ValueError(f"required release path is missing: {item}")
     return sorted(found)
 
 
@@ -137,10 +145,29 @@ def verify_release(out_dir: Path, public_key: Path) -> None:
         raise ValueError("bad signature on SHA256SUMS") from None
     except FileNotFoundError as e:
         raise ValueError(f"missing file: {e.filename}") from None
-    for line in sums.read_text(encoding="utf-8").splitlines():
-        digest, _, fname = line.partition("  ")
+    entries = _parse_manifest(sums.read_text(encoding="utf-8"))
+    archives = [n for n in entries if n.endswith(".tar.gz")]
+    if len(entries) != 2 or NOTES not in entries or len(archives) != 1 \
+            or archives[0] != f"bccm-{__version__}.tar.gz":
+        raise ValueError(f"SHA256SUMS must list exactly bccm-{__version__}.tar.gz and {NOTES}")
+    for fname, digest in entries.items():
         target = out_dir / fname
-        if not target.is_file():
+        if not target.is_file() or target.is_symlink():
             raise ValueError(f"missing file listed in SHA256SUMS: {fname}")
         if _sha256(target) != digest:
             raise ValueError(f"hash mismatch: {fname}")
+
+
+_LINE = re.compile(r"^([0-9a-f]{64})  ([A-Za-z0-9._+-]+)$")
+
+
+def _parse_manifest(text: str) -> dict[str, str]:
+    entries: dict[str, str] = {}
+    for n, line in enumerate(text.splitlines(), 1):
+        m = _LINE.match(line)
+        if not m or m.group(2) in (".", "..") or ".." in m.group(2):
+            raise ValueError(f"malformed SHA256SUMS line {n}")
+        if m.group(2) in entries:
+            raise ValueError(f"duplicate SHA256SUMS entry: {m.group(2)}")
+        entries[m.group(2)] = m.group(1)
+    return entries
