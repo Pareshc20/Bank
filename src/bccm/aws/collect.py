@@ -45,11 +45,11 @@ def collect_aws(repo: Repo, profile: Profile, store: EvidenceStore, role_name: s
     work = Path(workdir) if workdir else Path(tmp.name)
     try:
         for account in profile.in_scope_accounts:
-            def errors(note: str) -> list[EvidenceRecord]:
+            def errors(note: str, controls=None) -> list[EvidenceRecord]:
                 return [EvidenceRecord(control_id=cid, cloud="aws", account=account, region=None,
                                        resource_id=None, result="error", checked_at=_iso(datetime.now(timezone.utc)),
                                        collector="bccm/collect-aws", module_version=__version__, policy_id=None,
-                                       run_id=run_id, note=note[:300]) for cid, _ in sorted(mappings)]
+                                       run_id=run_id, note=note[:300]) for cid in (controls if controls is not None else [c for c, _ in sorted(mappings)])]
             try:
                 creds = base.client("sts").assume_role(
                     RoleArn=f"arn:aws:iam::{account}:role/{role_name}",
@@ -73,10 +73,18 @@ def collect_aws(repo: Repo, profile: Profile, store: EvidenceStore, role_name: s
                 env.pop(k, None)
             env.update(AWS_ACCESS_KEY_ID=creds["AccessKeyId"], AWS_SECRET_ACCESS_KEY=creds["SecretAccessKey"],
                        AWS_SESSION_TOKEN=creds["SessionToken"], AWS_DEFAULT_REGION=GLOBAL_REGION)
-            records += run_custodian(scoped_repo, account, enabled, env, store, run_id, work)
+            try:
+                records += run_custodian(scoped_repo, account, enabled, env, store, run_id, work)
+            except Exception as e:  # noqa: BLE001 - one failure must not lose the whole run's evidence
+                records += errors(f"custodian failed: {type(e).__name__}: {e}",
+                                  [c for (c, _), m in sorted(mappings.items()) if m.custodian_policies])
             for name, controls in sorted(by_collector.items()):
                 fn = COLLECTORS[name]
-                first = fn(session, account, controls[0], store, run_id, regions=enabled)
+                try:
+                    first = fn(session, account, controls[0], store, run_id, regions=enabled)
+                except Exception as e:  # noqa: BLE001
+                    records += errors(f"collector {name} failed: {type(e).__name__}: {e}", controls)
+                    continue
                 records += first
                 for cid in controls[1:]:
                     records += [dataclasses.replace(r, control_id=cid) for r in first]

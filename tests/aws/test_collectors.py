@@ -222,3 +222,74 @@ def test_native_finding_with_config_item_can_fail(aws, session, store):
     aws("s3").create_bucket(Bucket="real-bkt", CreateBucketConfiguration={"LocationConstraint": "ap-south-1"})
     _hub(aws, _finding("arn:aws:s3:::real-bkt", "AwsS3Bucket", "FAILED"))
     assert [x.result for x in run("securityhub-findings", "CTL-INC-001", session, store)] == ["fail"]
+
+
+# ---- review fixes: SCP shape, unrelated OU, read errors, per-region isolation
+def _scp_doc(org, stmt):
+    doc = {"Version": "2012-10-17", "Statement": [stmt]}
+    return org.create_policy(Content=json.dumps(doc), Description="d", Name="p",
+                             Type="SERVICE_CONTROL_POLICY")["Policy"]["PolicySummary"]["Id"]
+
+
+COND = {"StringNotEquals": {"aws:RequestedRegion": ["ap-south-1", "ap-south-2"]}}
+
+
+def test_org_guardrail_fail_when_deny_limited_to_some_actions(aws, session, store):
+    org, root, acct = _org(aws)
+    org.attach_policy(PolicyId=_scp_doc(org, {"Effect": "Deny", "Action": ["ec2:RunInstances"], "Resource": "*",
+                                              "Condition": COND}), TargetId=root)
+    r = COLLECTORS["org-region-guardrail"](session, acct, "CTL-DL-002", store, RUN)
+    assert [x.result for x in r] == ["fail"]
+
+
+def test_org_guardrail_pass_with_notaction_exemptions(aws, session, store):
+    org, root, acct = _org(aws)
+    org.attach_policy(PolicyId=_scp_doc(org, {"Effect": "Deny", "NotAction": ["iam:*", "sts:*"], "Resource": "*",
+                                              "Condition": COND}), TargetId=root)
+    r = COLLECTORS["org-region-guardrail"](session, acct, "CTL-DL-002", store, RUN)
+    assert [x.result for x in r] == ["pass"]
+
+
+def test_org_guardrail_fail_when_attached_to_unrelated_ou(aws, session, store):
+    org, root, acct = _org(aws)
+    other = org.create_organizational_unit(ParentId=root, Name="other")["OrganizationalUnit"]["Id"]
+    org.attach_policy(PolicyId=_scp(org, ["ap-south-1"]), TargetId=other)
+    r = COLLECTORS["org-region-guardrail"](session, acct, "CTL-DL-002", store, RUN)
+    assert [x.result for x in r] == ["fail"]
+
+
+def _deny(session, service, method, code="AccessDenied", region_only=None):
+    """Session wrapper whose `service` client raises `code` from `method` (get_findings: its paginator)."""
+    class W:
+        def client(self, name, *a, **k):
+            c = session.client(name, *a, **k)
+            if name == service and (region_only is None or k.get("region_name") == region_only):
+                def boom(*aa, **kk):
+                    raise ClientError({"Error": {"Code": code, "Message": "denied"}}, method)
+                if method == "get_findings":
+                    c.get_paginator = boom
+                else:
+                    setattr(c, method, boom)
+            return c
+    return W()
+
+
+def test_trail_bucket_read_access_denied_is_error(aws, session, store):
+    _trail(aws)
+    r = run("trail-bucket-retention", "CTL-LOG-002", _deny(session, "s3", "get_bucket_lifecycle_configuration"),
+            store)
+    assert [x.result for x in r] == ["error"]
+    assert "AccessDenied" in r[0].note
+
+
+def test_securityhub_get_findings_access_denied_is_error(aws, session, store):
+    aws("securityhub").enable_security_hub()
+    r = run("securityhub-findings", "CTL-VUL-001", _deny(session, "securityhub", "get_findings"), store)
+    assert [x.result for x in r] == ["error"]
+
+
+def test_one_region_failing_does_not_stop_other_regions(session, store):
+    s = _deny(session, "config", "describe_configuration_recorders", region_only="ap-south-1")
+    recs = COLLECTORS["config-recorder-status"](s, ACCT, "CTL-LOG-001", store, RUN,
+                                                regions=("ap-south-1", "ap-south-2"))
+    assert {(r.region, r.result) for r in recs} == {("ap-south-1", "error"), ("ap-south-2", "not_assessed")}

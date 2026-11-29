@@ -88,15 +88,25 @@ def _per_region(name: str, fn):
 
 
 # ---- org-region-guardrail (CTL-DL-002)
+def _star(v) -> bool:
+    return v == "*" or v == ["*"]
+
+
 def _denies_outside_india(content: dict) -> bool:
+    """A Deny on every resource and (all actions, or all but exempt NotAction) unless the region is Indian."""
     stmts = content.get("Statement", [])
     for s in stmts if isinstance(stmts, list) else [stmts]:
-        if s.get("Effect") != "Deny":
+        if s.get("Effect") != "Deny" or not _star(s.get("Resource")):
             continue
-        cond = (s.get("Condition") or {}).get("StringNotEquals") or (s.get("Condition") or {}).get("StringNotEqualsIgnoreCase") or {}
-        allowed = cond.get("aws:RequestedRegion")
-        if allowed is None:
+        if not (_star(s.get("Action")) or "NotAction" in s):
             continue
+        cond = s.get("Condition") or {}
+        if len(cond) != 1:
+            continue
+        (op, keys), = cond.items()
+        if not op.startswith("StringNotEquals") or set(keys) != {"aws:RequestedRegion"}:
+            continue
+        allowed = keys["aws:RequestedRegion"]
         allowed = [allowed] if isinstance(allowed, str) else list(allowed)
         if allowed and all(a in INDIAN_REGIONS for a in allowed):
             return True

@@ -85,8 +85,59 @@ def test_assume_role_failure_records_errors_and_continues(local_aws, custodian_e
     bad = [r for r in recs if r.account == "111111111111"]
     good = [r for r in recs if r.account == "222222222222"]
     assert bad and {r.result for r in bad} == {"error"}
-    assert {"CTL-DL-002", "CTL-LOG-001"} <= {r.control_id for r in bad}
-    assert any(r.result != "error" for r in good)
+    assert SUBSET <= {r.control_id for r in bad}
+    assert any(r.control_id == "CTL-DL-002" for r in good)  # moto has no member-account Organizations semantics
+    for cid in ("CTL-LOG-001", "CTL-LOG-002", "CTL-VUL-001", "CTL-INC-001", "CTL-DLC-001"):
+        assert any(r.control_id == cid and r.result != "error" for r in good), cid
+
+
+def test_assumed_credentials_reach_custodian(local_aws, tmp_path, monkeypatch):
+    import bccm.aws.collect as mod
+
+    seen, assumed = [], []
+
+    class Spy:
+        def client(self, name, *a, **k):
+            c = local_aws.client(name, *a, **k)
+            if name == "sts":
+                orig = c.assume_role
+
+                def assume(**kw):
+                    out = orig(**kw)
+                    assumed.append(out["Credentials"])
+                    return out
+                c.assume_role = assume
+            return c
+
+    monkeypatch.setattr(mod, "run_custodian", lambda repo, acct, en, env, *a: seen.append(env) or [])
+    collect_aws(_repo(), _profile(tmp_path, ["111111111111"]), LocalStore(tmp_path / "s"), base_session=Spy(),
+                workdir=tmp_path / "w")
+    assert len(seen) == 1 and assumed
+    env, creds = seen[0], assumed[0]
+    assert env["AWS_ACCESS_KEY_ID"] == creds["AccessKeyId"] != "testing"
+    assert env["AWS_SECRET_ACCESS_KEY"] == creds["SecretAccessKey"]
+    assert env["AWS_SESSION_TOKEN"] == creds["SessionToken"]
+    assert env["AWS_DEFAULT_REGION"]
+    assert "AWS_SECURITY_TOKEN" not in env
+
+
+def test_unexpected_exceptions_become_errors_and_run_is_still_written(local_aws, tmp_path, monkeypatch):
+    import bccm.aws.collect as mod
+
+    def boom(*a, **k):
+        raise KeyError("Parents")
+
+    monkeypatch.setitem(mod.COLLECTORS, "org-region-guardrail", boom)
+    monkeypatch.setattr(mod, "run_custodian", boom)
+    store = LocalStore(tmp_path / "s")
+    meta = collect_aws(_repo(), _profile(tmp_path, ["111111111111"]), store, base_session=local_aws,
+                       workdir=tmp_path / "w")
+    assert [m.run_id for m in store.iter_runs()] == [meta.run_id]
+    recs = list(store.iter_records())
+    dl = [r for r in recs if r.control_id == "CTL-DL-002"]
+    assert [r.result for r in dl] == ["error"] and "KeyError" in dl[0].note and len(dl[0].note) <= 300
+    assert any(r.collector == "bccm/macie-status" for r in recs)  # other collectors still ran
+    assert any(r.result == "error" and "custodian failed" in r.note for r in recs)
 
 
 def test_cli_rejects_profile_without_aws(tmp_path):
