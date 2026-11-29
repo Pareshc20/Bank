@@ -23,7 +23,8 @@ from bccm.cli import main
 from bccm.evidence.manual import MANIFEST_COLUMNS
 from bccm.evidence.store import LocalStore
 from bccm.status import STATUS_WORDS
-from test_redact import FORBIDDEN, KEY, PORTAL, scan_text
+from leak_scan import leaks
+from test_redact import KEY, PORTAL, scan_text
 
 pytestmark = pytest.mark.e2e
 
@@ -168,7 +169,7 @@ def test_aws_end_to_end(moto_reset, custodian_env, tmp_path, monkeypatch):
     for out in (gap, idx, *sorted(grc.iterdir())):
         t = scan_text(out) if out.suffix == ".xlsx" else out.read_text(encoding="utf-8")
         assert t, out
-        hits = [p.pattern for p in FORBIDDEN if p.search(t)]
+        hits = leaks(t)
         assert not hits, (out, hits)
         assert bad not in t and good not in t, out
 

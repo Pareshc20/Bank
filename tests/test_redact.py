@@ -15,16 +15,13 @@ from bccm.evidence.store import LocalStore
 from bccm.loader import load_profile, load_repo
 from bccm.outputs.redact import Redactor, redactor_from_env
 from bccm.resolver import resolve
+from leak_scan import leaks
 from test_gap_and_index import NOW, rec
 from test_status import att
 
 MINI = Path(__file__).parent / "fixtures" / "mini_repo"
 PORTAL = Path(__file__).parent.parent / "portal" / "logic.js"
 KEY = "ab" * 32
-FORBIDDEN = [re.compile(p) for p in (
-    r"(?<![0-9])[0-9]{12}(?![0-9])", r"arn:aws[\w-]*:", r"s3://",
-    r"\b(i|vol|snap|sg|subnet|vpc|eni|ami|rtb|igw|nat|db|cluster|fs|key)-[0-9a-f]{8,17}\b",
-    r"/raw/", r"raw/[0-9a-f]{64}")]
 ARN = "arn:aws:ec2:ap-south-1:111122223333:volume/vol-0123456789abcdef0"
 RAW = "/data/store/raw/" + "a" * 64 + ".json"
 
@@ -36,14 +33,14 @@ def test_tokens_are_stable_and_keyed():
     assert re.fullmatch(r"acct-[0-9a-f]{10}", a.token("111122223333", "account"))
     assert re.fullmatch(r"res-[0-9a-f]{10}", a.token("vol-0123456789abcdef0", "resource"))
     for t in (a.token("111122223333", "account"), a.token("x", "resource")):
-        assert not any(p.search(t) for p in FORBIDDEN)
+        assert not leaks(t)
 
 
 def test_ids_inside_free_text_are_masked():
     r = Redactor(b"k" * 32)
     s = f"see {ARN} for acct 111122223333 and i-0abc123def4567890 at s3://bkt/k and {RAW}; run 20261128T000000Z"
     out = r.text(s)
-    assert not any(p.search(out) for p in FORBIDDEN)
+    assert not leaks(out)
     assert "20261128T000000Z" in out and "acct-" in out and "res-" in out
     assert r.text(None) is None
 
@@ -55,7 +52,7 @@ def test_record_drops_uris_and_tokenises():
     assert "raw_artefact_uri" not in d and "config_snapshot_uri" not in d
     assert d["account"].startswith("acct-") and d["resource_id"].startswith("res-")
     assert d["run_id"] == "20261128T000000Z" and d["checked_at"] == "2026-11-28T00:00:00Z"
-    assert not any(p.search(json.dumps(d)) for p in FORBIDDEN)
+    assert not leaks(json.dumps(d))
     assert r.record(rec("C", "pass"))["resource_id"] is None
 
 
@@ -116,7 +113,7 @@ def test_redacted_outputs_contain_no_raw_ids(seeded, monkeypatch):
         outs.append(out)
     for out in outs:
         t = scan_text(out)
-        assert t and not any(p.search(t) for p in FORBIDDEN), out
+        assert t and not leaks(t), out
     # unredacted grc export does contain raw ids (sanity)
     res = run.invoke(main, base + ["grc-export", prof, "--store", st, "-o", str(tmp / "plain")])
     assert res.exit_code == 0 and "111122223333" in (tmp / "plain" / "evidence.jsonl").read_text()
@@ -171,3 +168,16 @@ def test_hashes_run_ids_and_timestamps_unchanged():
     assert r.text("2026-11-28T00:00:00Z") == "2026-11-28T00:00:00Z"
     d = r.record(rec("C", "pass", raw_artefact_sha256=h))
     assert d["raw_artefact_sha256"] == h
+
+
+def test_leak_scan_ignores_sha256_but_not_account_ids():
+    sha = "ab" + "123456789012" + "c" * 50  # a kept raw_artefact_sha256 with a 12-digit run
+    assert len(sha) == 64
+    clean = json.dumps({"account": "acct-0123abcdef", "raw_artefact_sha256": sha})
+    assert leaks(clean) == []
+    dirty = clean + "\n" + json.dumps({"account": "210987654321", "raw_artefact_sha256": sha})
+    assert leaks(dirty) == [r"(?<![0-9])[0-9]{12}(?![0-9])"]
+
+
+def test_leak_scan_still_catches_raw_artefact_paths():
+    assert r"raw/[0-9a-f]{64}" in leaks("see raw/" + "1" * 64 + ".json")

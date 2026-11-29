@@ -171,13 +171,30 @@ def test_endpoint_settings_reach_custodian_but_credential_sources_do_not(local_a
     monkeypatch.setenv("AWS_ENDPOINT_URL_SECURITYHUB", endpoint)
     monkeypatch.setenv("AWS_CA_BUNDLE", "/etc/bank-ca.pem")
     monkeypatch.setenv("AWS_USE_FIPS_ENDPOINT", "false")
+    cfg = tmp_path / "aws-config"
+    cfg.write_text("[profile operator]\nregion = ap-south-1\n")
     monkeypatch.setenv("AWS_SHARED_CREDENTIALS_FILE", "/home/op/.aws/credentials")
-    monkeypatch.setenv("AWS_CONFIG_FILE", "/home/op/.aws/config")
+    monkeypatch.setenv("AWS_CONFIG_FILE", str(cfg))
+    monkeypatch.setenv("AWS_PROFILE", "operator")
+    # Ambient credential sources (ECS/Fargate task role, IRSA web identity): if any reached custodian it
+    # could fall back to the collector host's own role and check the wrong account.
+    ambient = {"AWS_CONTAINER_CREDENTIALS_RELATIVE_URI": "/v2/credentials/x",
+               "AWS_CONTAINER_CREDENTIALS_FULL_URI": "http://169.254.170.23/v1/credentials",
+               "AWS_CONTAINER_AUTHORIZATION_TOKEN": "tok",
+               "AWS_WEB_IDENTITY_TOKEN_FILE": "/var/run/secrets/token",
+               "AWS_ROLE_ARN": "arn:aws:iam::999999999999:role/collector-host"}
+    for k, v in ambient.items():
+        monkeypatch.setenv(k, v)
     monkeypatch.setattr(mod, "run_custodian", lambda repo, acct, en, env, *a: seen.append(env) or [])
-    collect_aws(_repo(), _profile(tmp_path, ["111111111111"]), LocalStore(tmp_path / "s"), base_session=local_aws,
+    collect_aws(_repo(), _profile(tmp_path, ["111111111111"]), LocalStore(tmp_path / "s"),
+                base_session=boto3.Session(region_name="ap-south-1"),
                 workdir=tmp_path / "w")
+    assert seen, [r.note for r in LocalStore(tmp_path / "s").iter_records()][:2]  # collection got as far as custodian
     env = seen[0]
     assert env["AWS_ENDPOINT_URL"] == endpoint and env["AWS_ENDPOINT_URL_SECURITYHUB"] == endpoint
     assert env["AWS_CA_BUNDLE"] == "/etc/bank-ca.pem" and env["AWS_USE_FIPS_ENDPOINT"] == "false"
-    assert "AWS_SHARED_CREDENTIALS_FILE" not in env and "AWS_CONFIG_FILE" not in env
+    dropped = {"AWS_SHARED_CREDENTIALS_FILE", "AWS_CONFIG_FILE", "AWS_PROFILE", "AWS_SECURITY_TOKEN", *ambient}
+    assert os.environ["AWS_SECURITY_TOKEN"]  # set in the parent by tests/conftest.py
+    leaked = dropped & set(env)
+    assert not leaked, leaked
     assert env["AWS_ACCESS_KEY_ID"] != "testing"
