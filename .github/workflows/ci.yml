@@ -17,8 +17,8 @@ jobs:
       - run: pip install -e '.[dev]'
       - run: pytest
       - run: bccm validate
+      - run: pip install cfn-lint && cfn-lint deploy/aws/*.yaml deploy/aws/baseline-optional/*.yaml
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - run: node --test portal/tests/logic.test.mjs portal/tests/samples.test.mjs
-      - run: npx --yes playwright@1 install --with-deps chromium && npm i --no-save playwright@1 && node --test portal/tests/smoke.test.mjs
+      - run: npx --yes playwright@1 install --with-deps chromium && npm i --no-save playwright@1 && node --test portal/tests/*.mjs

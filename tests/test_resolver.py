@@ -4,6 +4,7 @@ from pathlib import Path
 import pytest
 import yaml
 
+from bccm import __version__
 from bccm.cli import main
 from bccm.loader import load_profile, load_repo
 from bccm.resolver import ResolveConflict, resolve
@@ -50,7 +51,7 @@ def test_baseline_scb_profile_resolves_all_applicable(tmp_path):
     r = _run(_copy(tmp_path))
     assert _ids(r.current) == {"CTL-GOV-001", "CTL-GOV-002"}
     assert r.upcoming == ()
-    assert r.module_version == "0.1.0"
+    assert r.module_version == __version__
     assert r.register_date == load_repo(MINI).register_date
     assert all(s.has_unverified for s in r.current)
 

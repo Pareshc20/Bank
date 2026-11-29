@@ -23,6 +23,20 @@ verification state, and carry the module version and register date. They do not 
 compliance with any regulation. Proposal outputs list verified clauses only, so a proposal
 stays thin until clauses are verified (see below).
 
+## AWS evidence automation
+
+Read-only checks of a bank's AWS accounts, run inside the bank's own tenancy, write evidence to a
+locked bucket and produce redacted reports for consultants.
+
+    bccm collect aws PROFILE --store s3://BUCKET/evidence
+    bccm gap-report PROFILE --store s3://BUCKET/evidence -o gap-report.xlsx --redacted
+    bccm grc-export PROFILE --store s3://BUCKET/evidence -o grc-export --redacted
+    bccm evidence template PROFILE -o manifest.csv      # then: bccm evidence import PROFILE manifest.csv --store ...
+    bccm release verify DIR --pubkey vendor.pub         # check a signed release before deploying
+
+Deployment and operation: `docs/aws-runbook.md` and `deploy/aws/README.md`. Consultants receive
+redacted outputs only. The redacted `evidence.jsonl` can be imported into the Compliance Posture Portal (`portal/`).
+
 Design: `docs/superpowers/specs/`. Plan: `docs/superpowers/plans/`.
 
 ## Verifying clauses
