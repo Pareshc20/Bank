@@ -110,13 +110,14 @@ def build_release(repo_root: Path, out_dir: Path) -> Path:
 
 
 def keygen(private_out: Path, public_out: Path) -> None:
+    if Path(private_out).exists():
+        raise ValueError(f"private key {private_out} already exists; refusing to overwrite it")
     key = Ed25519PrivateKey.generate()
     priv = key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
                              serialization.NoEncryption())
     pub = key.public_key().public_bytes(serialization.Encoding.PEM,
                                         serialization.PublicFormat.SubjectPublicKeyInfo)
     private_out = Path(private_out)
-    private_out.unlink(missing_ok=True)
     fd = os.open(private_out, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     with os.fdopen(fd, "wb") as fh:
         fh.write(priv)

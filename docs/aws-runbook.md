@@ -169,6 +169,11 @@ bccm evidence template profile.yaml -o manifest.csv
 bccm evidence import profile.yaml manifest.csv --store s3://<evidence-bucket>/evidence --base-dir ./evidence-files
 ```
 
+With `-o manifest.csv` the template is a CSV with the manifest columns, plus `manifest-controls.csv` listing
+the controls that need manual evidence. With `-o manifest.xlsx` both are sheets of one workbook. Other file
+types are refused. Dates are `YYYY-MM-DD`; a `document_date` or `attested_on` later than today (UTC) is
+rejected.
+
 ## 8. Read the gap report
 
 The task writes `gap-report-redacted.xlsx` under `reports/<IST date>/`. To produce a fresh one yourself:

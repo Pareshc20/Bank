@@ -182,3 +182,48 @@ def test_leak_scan_ignores_sha256_but_not_account_ids():
 
 def test_leak_scan_still_catches_raw_artefact_paths():
     assert r"raw/[0-9a-f]{64}" in leaks("see raw/" + "1" * 64 + ".json")
+
+
+def test_redacted_name_without_flag_is_refused(seeded, monkeypatch):
+    repo_dir, tmp = seeded
+    monkeypatch.setenv("BCCM_REDACTION_KEY", KEY)
+    prof = str(repo_dir / "profiles" / "examples" / "scb-aws-payments.yaml")
+    run, base = CliRunner(), ["--repo", str(repo_dir)]
+    for args, name in ((["gap-report", prof, "--store", str(tmp / "store")], "gap-redacted.xlsx"),
+                       (["evidence-index", prof, "--store", str(tmp / "store")], "idx-redacted.xlsx"),
+                       (["grc-export", prof, "--store", str(tmp / "store")], "grc-redacted"),
+                       (["workbook", prof], "wb-redacted.xlsx")):
+        res = run.invoke(main, base + args + ["-o", str(tmp / name)])
+        assert res.exit_code == 1, res.output
+        assert "-redacted" in res.output and "--redacted" in res.output
+        assert not (tmp / name).exists()
+    res = run.invoke(main, base + ["gap-report", prof, "--store", str(tmp / "store"), "-o",
+                                   str(tmp / "gap-redacted.xlsx"), "--redacted"])
+    assert res.exit_code == 0, res.output
+
+
+C7N_DENIAL = ("2026-11-29 01:02:03,456 - custodian.filters - WARNING - Bucket:prod-payments-ledger-archive "
+              "unable to invoke method:get_bucket_encryption error:An error occurred (AccessDenied) when "
+              "calling the GetBucketEncryption operation: Access Denied")
+
+
+def test_custodian_note_reduced_to_error_codes():
+    r = Redactor(b"k" * 32)
+    d = r.record(rec("C", "error", collector="custodian/0.9.53", note=C7N_DENIAL))
+    assert "prod-payments-ledger-archive" not in json.dumps(d)
+    assert d["note"] == "AccessDenied"
+    for prefix in ("InstanceId:i-abc", "GroupId:my-sg-name", "DBInstanceIdentifier:payments-db"):
+        d = r.record(rec("C", "error", collector="custodian/0.9.53",
+                         note=f"{prefix} error: UnauthorizedOperation"))
+        assert prefix.split(":")[1] not in d["note"] and d["note"] == "UnauthorizedOperation"
+    d = r.record(rec("C", "error", collector="custodian/0.9.53", note="Bucket:secret-bkt boom"))
+    assert "secret-bkt" not in d["note"]
+
+
+def test_record_masks_own_resource_id_and_c7n_prefixes_in_note():
+    r = Redactor(b"k" * 32)
+    d = r.record(rec("C", "fail", collector="bccm/trail-bucket-retention", resource="payments-trail-bucket",
+                     raw_artefact_uri=RAW, raw_artefact_sha256="a" * 64,
+                     note="payments-trail-bucket retention under 180 days; Bucket:other-bkt denied"))
+    assert "payments-trail-bucket" not in d["note"] and "other-bkt" not in d["note"]
+    assert d["resource_id"] in d["note"]

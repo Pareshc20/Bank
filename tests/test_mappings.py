@@ -74,13 +74,15 @@ def test_unknown_policy_reported_when_checks_dir_exists(tmp_path):
     assert any("unknown custodian policy nope" in m for m in _errors(root))
 
 
-def test_policy_names_not_checked_until_control_policy_file_exists(tmp_path):
+def test_mapped_policies_require_the_control_policy_file(tmp_path):
+    """Rule 2: a mapping that lists custodian policies needs checks/custodian/<cloud>/<control>.yml."""
     cid = _partial().id
     root = _repo(tmp_path, f"control_id: {cid}\ncloud: aws\ncoverage: partial\ncustodian_policies: [nope]\n")
     d = root / "checks" / "custodian" / "aws"
     d.mkdir(parents=True)
     (d / "ctl-gov-001.yml").write_text("policies:\n- name: ctl-gov-001-x\n  resource: aws.ec2\n")
-    assert _errors(root) == []
+    msgs = _errors(root)
+    assert any(f"policy file checks/custodian/aws/{cid.lower()}.yml not found" in m for m in msgs), msgs
 
 
 def test_policy_must_be_in_its_own_control_file(tmp_path):
@@ -92,9 +94,15 @@ def test_policy_must_be_in_its_own_control_file(tmp_path):
     assert any("unknown custodian policy ctl-gov-001-x" in m for m in _errors(root))
 
 
-def test_policy_names_not_checked_without_checks_dir(tmp_path):
+def test_policy_file_required_without_checks_dir(tmp_path):
     cid = _partial().id
     root = _repo(tmp_path, f"control_id: {cid}\ncloud: aws\ncoverage: partial\ncustodian_policies: [nope]\n")
+    assert any("not found" in m for m in _errors(root))
+
+
+def test_mapping_without_policies_needs_no_policy_file(tmp_path):
+    cid = _partial().id
+    root = _repo(tmp_path, f"control_id: {cid}\ncloud: aws\ncoverage: partial\ncollectors: [macie-status]\n")
     assert _errors(root) == []
 
 

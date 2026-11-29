@@ -31,9 +31,9 @@ def mini(tmp_path):
 
 
 def rec(cid, result, run="20261128T000000Z", at="2026-11-28T00:00:00Z", resource=None, policy="p1",
-        account="111111111111", region="ap-south-1", **kw):
+        account="111111111111", region="ap-south-1", collector="custodian", **kw):
     return EvidenceRecord(control_id=cid, cloud="aws", account=account, region=region, resource_id=resource,
-                          result=result, checked_at=at, collector="custodian", module_version="0.2.0",
+                          result=result, checked_at=at, collector=collector, module_version="0.2.0",
                           policy_id=policy, run_id=run, **kw)
 
 

@@ -208,3 +208,15 @@ def test_missing_include_path_rejected(repo, tmp_path):
     (repo / "Dockerfile").unlink()
     with pytest.raises(ValueError, match="Dockerfile"):
         build_release(repo, tmp_path / "o")
+
+
+def test_keygen_refuses_to_overwrite_private_key(tmp_path):
+    k, p = tmp_path / "k.key", tmp_path / "k.pub"
+    keygen(k, p)
+    before = k.read_bytes()
+    with pytest.raises(ValueError, match="already exists"):
+        keygen(k, tmp_path / "other.pub")
+    assert k.read_bytes() == before
+    r = CliRunner().invoke(main, ["release", "keygen", "--private", str(k), "--public", str(p)])
+    assert r.exit_code == 1 and "already exists" in r.output
+    assert k.read_bytes() == before

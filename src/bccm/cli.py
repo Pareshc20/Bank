@@ -171,9 +171,18 @@ def _redactor(ctx: click.Context, redacted: bool):
         ctx.exit(1)
 
 
-def _out_path(path: Path, redactor) -> Path:
-    """Redacted outputs carry a -redacted suffix on the name unless it is already there."""
-    if redactor is None or "-redacted" in path.name:
+def _out_path(ctx: click.Context, path: Path, redactor) -> Path:
+    """Redacted outputs carry a -redacted suffix on the name unless it is already there.
+
+    An unredacted output may not be named "-redacted" (exit 1): the name would claim a redaction
+    that did not happen."""
+    if redactor is None:
+        if "-redacted" in path.name:
+            click.echo(f"ERROR output name {path.name!r} contains '-redacted' but --redacted was not given; "
+                       "add --redacted or choose another name")
+            ctx.exit(1)
+        return path
+    if "-redacted" in path.name:
         return path
     return path.with_name(path.stem + "-redacted" + path.suffix)
 
@@ -200,7 +209,7 @@ def workbook(ctx: click.Context, profile: Path, out: Path, store_spec: str | Non
     from .outputs import write_workbook
 
     red = _redactor(ctx, redacted)
-    out = _out_path(out, red)
+    out = _out_path(ctx, out, red)
     repo, scoped = _scoped(ctx, profile)
     write_workbook(scoped, repo, out, statuses=_statuses(scoped, repo, store_spec), redactor=red)
     click.echo(f"wrote {out}")
@@ -217,7 +226,7 @@ def gap_report_cmd(ctx: click.Context, profile: Path, store_spec: str, out: Path
     from .outputs import write_gap_report
 
     red = _redactor(ctx, redacted)
-    out = _out_path(out, red)
+    out = _out_path(ctx, out, red)
     repo, scoped = _scoped(ctx, profile)
     write_gap_report(scoped, repo, _statuses(scoped, repo, store_spec), out, red)
     click.echo(f"wrote {out}")
@@ -234,7 +243,7 @@ def evidence_index_cmd(ctx: click.Context, profile: Path, store_spec: str, out: 
     from .outputs import write_evidence_index
 
     red = _redactor(ctx, redacted)
-    out = _out_path(out, red)
+    out = _out_path(ctx, out, red)
     repo, scoped = _scoped(ctx, profile)
     write_evidence_index(scoped, repo, _statuses(scoped, repo, store_spec), out, red)
     click.echo(f"wrote {out}")
@@ -251,7 +260,7 @@ def grc_export_cmd(ctx: click.Context, profile: Path, store_spec: str, out: Path
     from .outputs import write_grc_export
 
     red = _redactor(ctx, redacted)
-    out = _out_path(out, red)
+    out = _out_path(ctx, out, red)
     repo, scoped = _scoped(ctx, profile)
     write_grc_export(scoped, repo, _statuses(scoped, repo, store_spec), out, red)
     click.echo(f"wrote {out}")
@@ -338,8 +347,12 @@ def evidence_template_cmd(ctx: click.Context, profile: Path, out: Path) -> None:
     from .evidence.manual import write_manifest_template
 
     repo, scoped = _scoped(ctx, profile)
-    write_manifest_template(scoped, repo, out)
-    click.echo(f"wrote {out}")
+    try:
+        written = write_manifest_template(scoped, repo, out)
+    except ValueError as e:
+        click.echo(f"ERROR {e}")
+        ctx.exit(1)
+    click.echo("wrote " + " and ".join(str(p) for p in written))
 
 
 @evidence.command("import")
@@ -391,7 +404,11 @@ def release_keygen(private: Path, public: Path) -> None:
     """Generate an Ed25519 signing key pair (PEM)."""
     from .release import keygen
 
-    keygen(private, public)
+    try:
+        keygen(private, public)
+    except ValueError as e:
+        click.echo(f"ERROR {e}")
+        raise SystemExit(1)
     click.echo(f"wrote {private} (keep secret) and {public}")
 
 

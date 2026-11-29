@@ -18,26 +18,53 @@ MANIFEST_COLUMNS = ("control_id", "document_path", "description", "owner",
                     "document_date", "attested_by", "attested_on")
 
 
-def write_manifest_template(scoped: ScopedControlSet, repo: Repo, out: Path) -> None:
+def _control_rows(scoped: ScopedControlSet) -> list[list[str]]:
+    return [[s.control.id, s.control.title, s.control.automation, "; ".join(s.control.evidence_required)]
+            for s in scoped.current + scoped.upcoming if s.control.automation in ("manual", "partial")]
+
+
+CONTROL_COLUMNS = ["control_id", "title", "automation", "evidence_required"]
+
+
+def controls_csv_path(out: Path) -> Path:
+    out = Path(out)
+    return out.with_name(out.stem + "-controls.csv")
+
+
+def write_manifest_template(scoped: ScopedControlSet, repo: Repo, out: Path) -> list[Path]:
+    """Write the manifest template. .xlsx: Manifest + Controls sheets. .csv: the manifest (header only)
+    plus `<name>-controls.csv` listing the controls that need manual evidence. Returns the files written."""
+    out = Path(out)
+    suffix = out.suffix.lower()
+    if suffix == ".csv":
+        with out.open("w", newline="", encoding="utf-8") as fh:
+            csv.writer(fh).writerow(MANIFEST_COLUMNS)
+        controls = controls_csv_path(out)
+        with controls.open("w", newline="", encoding="utf-8") as fh:
+            w = csv.writer(fh)
+            w.writerow(CONTROL_COLUMNS)
+            w.writerows(_control_rows(scoped))
+        return [out, controls]
+    if suffix != ".xlsx":
+        raise ValueError(f"manifest template must be .csv or .xlsx, not {out.name!r}")
     wb = Workbook()
     ws = wb.active
     ws.title = "Manifest"
     ws.append(list(MANIFEST_COLUMNS))
     cs = wb.create_sheet("Controls")
-    cs.append(["control_id", "title", "automation", "evidence_required"])
+    cs.append(CONTROL_COLUMNS)
     for sheet in (ws, cs):
         for cell in sheet[1]:
             cell.font = Font(bold=True)
         sheet.freeze_panes = "A2"
-    for s in scoped.current + scoped.upcoming:
-        c = s.control
-        if c.automation in ("manual", "partial"):
-            cs.append([c.id, c.title, c.automation, "; ".join(c.evidence_required)])
+    for row in _control_rows(scoped):
+        cs.append(row)
     for sheet in (ws, cs):
         for col in sheet.columns:
             sheet.column_dimensions[col[0].column_letter].width = min(
                 60, max(14, max(len(str(c.value or "")) for c in col) + 2))
     wb.save(out)
+    return [out]
 
 
 def _read_rows(manifest: Path) -> list[tuple[int, dict[str, str]]]:
@@ -81,6 +108,7 @@ def import_manifest(manifest: Path, base_dir: Path, scoped: ScopedControlSet,
     rows = _read_rows(Path(manifest))
     base = Path(base_dir).resolve()
     in_scope = {s.control.id for s in scoped.current + scoped.upcoming}
+    today = datetime.now(timezone.utc).date()
     errors: list[str] = []
     good: list[tuple[dict[str, str], Path]] = []
     for n, r in rows:
@@ -101,6 +129,8 @@ def import_manifest(manifest: Path, base_dir: Path, scoped: ScopedControlSet,
         for col in ("document_date", "attested_on"):
             if not _iso(r[col]):
                 bad.append(f"{col} {r[col]!r} is not an ISO date (YYYY-MM-DD)")
+            elif date.fromisoformat(r[col]) > today:
+                bad.append(f"{col} {r[col]} is in the future")
         if not r["attested_by"]:
             bad.append("attested_by is empty")
         errors += [f"row {n}: {b}" for b in bad]

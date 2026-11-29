@@ -132,3 +132,64 @@ def test_cli_template_and_import(ctx, tmp_path):
     r = CliRunner().invoke(main, ["--repo", str(repo_dir), "evidence", "import", prof, str(m2),
                                   "--store", str(tmp_path / "st2")])
     assert r.exit_code == 1 and "row 2:" in r.output
+
+
+@pytest.mark.parametrize("col", ["document_date", "attested_on"])
+def test_future_dates_rejected_with_row_numbers(ctx, tmp_path, col):
+    from datetime import date, timedelta
+
+    _, scoped = ctx
+    tomorrow = (date.today() + timedelta(days=2)).isoformat()
+    bad = _good()
+    bad[MANIFEST_COLUMNS.index(col)] = tomorrow
+    m = _manifest(tmp_path, [_good(), bad])
+    (tmp_path / "docs" / "policy.pdf").write_bytes(b"x")
+    store = LocalStore(tmp_path / "store")
+    with pytest.raises(ValueError) as e:
+        import_manifest(m, m.parent, scoped, store)
+    assert f"row 3: {col} {tomorrow} is in the future" in str(e.value)
+    assert "row 2" not in str(e.value)
+    assert list(store.iter_records()) == []
+
+
+def _cli(*args):
+    from click.testing import CliRunner
+
+    from bccm.cli import main
+    return CliRunner().invoke(main, list(args))
+
+
+@pytest.mark.parametrize("suffix", [".csv", ".xlsx"])
+def test_template_fill_import_roundtrip(ctx, tmp_path, suffix):
+    import csv
+
+    repo_dir = tmp_path / "repo"
+    prof = str(repo_dir / "profiles" / "examples" / "scb-aws-payments.yaml")
+    out = tmp_path / ("manifest" + suffix)
+    r = _cli("--repo", str(repo_dir), "evidence", "template", prof, "-o", str(out))
+    assert r.exit_code == 0, r.output
+    (tmp_path / "policy.pdf").write_bytes(b"x")
+    if suffix == ".csv":
+        text = out.read_text(encoding="utf-8")
+        assert text.splitlines()[0] == ",".join(MANIFEST_COLUMNS)
+        controls = tmp_path / "manifest-controls.csv"
+        rows = list(csv.reader(controls.open(encoding="utf-8")))
+        assert rows[0] == ["control_id", "title", "automation", "evidence_required"]
+        assert any(row[0] == "CTL-GOV-001" for row in rows[1:])
+        with out.open("a", newline="", encoding="utf-8") as fh:
+            csv.writer(fh).writerow(_good())
+    else:
+        wb = load_workbook(out)
+        wb.worksheets[0].append(_good())
+        wb.save(out)
+    r = _cli("--repo", str(repo_dir), "evidence", "import", prof, str(out), "--store", str(tmp_path / "st"))
+    assert r.exit_code == 0, r.output
+    assert len(list(LocalStore(tmp_path / "st").iter_records())) == 1
+
+
+def test_template_rejects_other_suffixes(ctx, tmp_path):
+    repo_dir = tmp_path / "repo"
+    prof = str(repo_dir / "profiles" / "examples" / "scb-aws-payments.yaml")
+    r = _cli("--repo", str(repo_dir), "evidence", "template", prof, "-o", str(tmp_path / "m.txt"))
+    assert r.exit_code == 1 and ".csv or .xlsx" in r.output
+    assert not (tmp_path / "m.txt").exists()

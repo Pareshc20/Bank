@@ -168,8 +168,12 @@ def _check_mappings(repo: Repo, by_id: dict, out: list[Finding]) -> None:
         ctl = by_id.get(cid)
         if ctl is None:
             err(f"mapping references unknown control {cid}")
-        # rule 2: once the control's policy file exists, every mapped policy must be defined in it
+        # rule 2: a mapping that lists custodian policies needs its control's policy file, and every
+        # mapped policy must be defined in it
         known = _policy_names_for_control(repo, cloud, cid)
+        if known is None and m.custodian_policies:
+            err(f"policy file checks/custodian/{cloud}/{cid.lower()}.yml not found for the mapped custodian "
+                "policies")
         if known is not None:
             for name in m.custodian_policies:
                 if name not in known:

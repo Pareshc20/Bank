@@ -15,6 +15,13 @@ _RES = re.compile(r"\b(?:i|vol|snap|sg|subnet|vpc|eni|ami|rtb|igw|nat|db|cluster
 _ACCT = re.compile(r"(?<![0-9])[0-9]{12}(?![0-9])")
 _SHA256 = re.compile(r"[0-9a-f]{64}")
 _DROP = ("raw_artefact_uri", "config_snapshot_uri")
+# Cloud Custodian log lines name resources without an ARN, e.g. "Bucket:<name> ... (AccessDenied)".
+_C7N_NAMED = re.compile(r"\b(?:Bucket|InstanceId|GroupId|DBInstanceIdentifier|VolumeId|KeyId|FunctionName|"
+                        r"TableName|UserName|RoleName)[:=]\s*[^\s,;\"'<>)\]]+")
+_BOTO_CODE = re.compile(r"An error occurred \(([A-Za-z][A-Za-z0-9.]*)\)")
+_KNOWN_CODES = re.compile(r"\b(AccessDenied(?:Exception)?|UnauthorizedOperation|UnrecognizedClientException|"
+                          r"ExpiredToken|InvalidClientTokenId|AuthFailure|OptInRequired|Throttling(?:Exception)?|"
+                          r"RequestLimitExceeded)\b")
 
 
 class Redactor:
@@ -34,14 +41,33 @@ class Redactor:
             s = pat.sub(lambda m: self.token(m.group(0), "resource"), s)
         return _ACCT.sub(lambda m: self.token(m.group(0), "account"), s)
 
+    def _note(self, r: EvidenceRecord) -> str | None:
+        note = r.note
+        if note is None:
+            return None
+        if r.collector.startswith("custodian/"):
+            # Custodian stderr/log lines carry resource names in many shapes: keep only the error code(s).
+            codes: list[str] = []
+            for m in list(_BOTO_CODE.finditer(note)) + list(_KNOWN_CODES.finditer(note)):
+                if m.group(1) not in codes:
+                    codes.append(m.group(1))
+            if not codes and "is not authorized" in note:
+                codes.append("not authorized")
+            return ", ".join(codes) if codes else "custodian error (details redacted)"
+        if r.resource_id:
+            note = note.replace(r.resource_id, self.token(r.resource_id, "resource"))
+        note = _C7N_NAMED.sub(lambda m: self.token(m.group(0), "resource"), note)
+        return self.text(note)
+
     def record(self, r: EvidenceRecord) -> dict:
         d = {k: v for k, v in r.to_dict().items() if k not in _DROP}
         if d.get("account"):
             d["account"] = self.token(d["account"], "account")
         if d.get("resource_id"):
             d["resource_id"] = self.token(d["resource_id"], "resource")
-        for k in ("region", "policy_id", "attested_by", "note"):
+        for k in ("region", "policy_id", "attested_by"):
             d[k] = self.text(d.get(k))
+        d["note"] = self._note(r)
         return d
 
     def sheet_values(self, wb) -> None:
