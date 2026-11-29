@@ -1,0 +1,13 @@
+.git
+.superpowers
+.pytest_cache
+.ruff_cache
+out
+tests
+portal
+bids
+profiles
+docs
+**/__pycache__
+*.egg-info
+*.pyc

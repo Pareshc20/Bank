@@ -1,0 +1,28 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >-
+  OPTIONAL BASELINE (not part of the bccm runtime). Enables a GuardDuty detector in this account and
+  region. This changes the bank's environment and incurs GuardDuty charges; run it only under the bank's
+  own change approval.
+
+Rules:
+  IndianRegionOnly:
+    Assertions:
+      - Assert: !Contains [[ap-south-1, ap-south-2], !Ref "AWS::Region"]
+        AssertDescription: Deploy only in ap-south-1 (Mumbai) or ap-south-2 (Hyderabad).
+
+Parameters:
+  FindingPublishingFrequency:
+    Type: String
+    Default: FIFTEEN_MINUTES
+    AllowedValues: [FIFTEEN_MINUTES, ONE_HOUR, SIX_HOURS]
+
+Resources:
+  Detector:
+    Type: AWS::GuardDuty::Detector
+    Properties:
+      Enable: true
+      FindingPublishingFrequency: !Ref FindingPublishingFrequency
+
+Outputs:
+  DetectorId:
+    Value: !Ref Detector

@@ -1,0 +1,422 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >-
+  bccm evidence collection runtime for the bank's dedicated compliance account: an Object Lock evidence
+  bucket, the redaction key, and a scheduled Fargate task that runs read-only collection in the in-scope
+  accounts and writes redacted reports. It creates no Config, Security Hub, GuardDuty, CloudTrail or WAF
+  resources (see baseline-optional/).
+
+Rules:
+  IndianRegionOnly:
+    Assertions:
+      - Assert: !Contains [[ap-south-1, ap-south-2], !Ref "AWS::Region"]
+        AssertDescription: Deploy only in ap-south-1 (Mumbai) or ap-south-2 (Hyderabad).
+
+Parameters:
+  EvidenceRetentionDays:
+    Type: Number
+    MinValue: 180
+    Description: >-
+      Object Lock COMPLIANCE-mode default retention, in days, for every object in the evidence bucket.
+      Nobody, including the root user, can shorten it or delete a locked object version before it ends.
+  ImageUri:
+    Type: String
+    MinLength: 1
+    Description: Container image (pushed to this stack's ECR repository), e.g. <account>.dkr.ecr.ap-south-1.amazonaws.com/<repo>@sha256:<digest>.
+  ScheduleExpression:
+    Type: String
+    Default: cron(30 20 * * ? *)
+    Description: EventBridge schedule (UTC). The default, 20:30 UTC, is 02:00 IST.
+  OrgId:
+    Type: String
+    AllowedPattern: ^o-[a-z0-9]{10,32}$
+    Description: AWS Organizations ID; the task role may assume bccm-readonly only within it.
+  ProfileS3Key:
+    Type: String
+    MinLength: 1
+    Description: Key of the engagement profile YAML in the evidence bucket, e.g. config/profile.yaml.
+  BreakGlassRoleArn:
+    Type: String
+    AllowedPattern: ^arn:aws[a-z-]*:iam::[0-9]{12}:role/.+$
+    Description: The only principal not denied s3:DeleteObject* and s3:PutBucketObjectLockConfiguration on the evidence bucket.
+  VpcId:
+    Type: AWS::EC2::VPC::Id
+    Description: VPC for the Fargate task.
+  SubnetIds:
+    Type: List<AWS::EC2::Subnet::Id>
+    Description: Private subnets for the Fargate task, with a route (NAT or VPC endpoints) to the AWS APIs.
+
+Resources:
+  EvidenceKey:
+    Type: AWS::KMS::Key
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      Description: bccm evidence bucket and log encryption
+      EnableKeyRotation: true
+      KeyPolicy:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: AccountAdministration
+            Effect: Allow
+            Principal:
+              AWS: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:root
+            Action: kms:*
+            Resource: "*"
+          - Sid: TaskRoleThroughS3Only
+            Effect: Allow
+            Principal:
+              AWS: !GetAtt TaskRole.Arn
+            Action:
+              - kms:GenerateDataKey
+              - kms:Decrypt
+            Resource: "*"
+            Condition:
+              StringEquals:
+                kms:ViaService: !Sub s3.${AWS::Region}.amazonaws.com
+          - Sid: CloudWatchLogs
+            Effect: Allow
+            Principal:
+              Service: !Sub logs.${AWS::Region}.amazonaws.com
+            Action:
+              - kms:Encrypt*
+              - kms:Decrypt*
+              - kms:ReEncrypt*
+              - kms:GenerateDataKey*
+              - kms:Describe*
+            Resource: "*"
+            Condition:
+              ArnLike:
+                kms:EncryptionContext:aws:logs:arn: !Sub arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:*
+
+  EvidenceKeyAlias:
+    Type: AWS::KMS::Alias
+    Properties:
+      AliasName: !Sub alias/bccm-evidence-${AWS::StackName}
+      TargetKeyId: !Ref EvidenceKey
+
+  EvidenceBucket:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      ObjectLockEnabled: true
+      ObjectLockConfiguration:
+        ObjectLockEnabled: Enabled
+        Rule:
+          DefaultRetention:
+            Mode: COMPLIANCE
+            Days: !Ref EvidenceRetentionDays
+      VersioningConfiguration:
+        Status: Enabled
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      OwnershipControls:
+        Rules:
+          - ObjectOwnership: BucketOwnerEnforced
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: aws:kms
+              KMSMasterKeyID: !GetAtt EvidenceKey.Arn
+            BucketKeyEnabled: true
+
+  EvidenceBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref EvidenceBucket
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: DenyInsecureTransport
+            Effect: Deny
+            Principal: "*"
+            Action: s3:*
+            Resource:
+              - !GetAtt EvidenceBucket.Arn
+              - !Sub ${EvidenceBucket.Arn}/*
+            Condition:
+              Bool:
+                aws:SecureTransport: false
+          - Sid: DenyLockChangeAndDeleteExceptBreakGlass
+            Effect: Deny
+            Principal: "*"
+            Action:
+              - s3:PutBucketObjectLockConfiguration
+              - s3:DeleteObject*
+            Resource:
+              - !GetAtt EvidenceBucket.Arn
+              - !Sub ${EvidenceBucket.Arn}/*
+            Condition:
+              ArnNotEquals:
+                aws:PrincipalArn: !Ref BreakGlassRoleArn
+
+  RedactionKeySecret:
+    Type: AWS::SecretsManager::Secret
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      Description: >-
+        bccm redaction key (64 hex characters = 32 bytes) for HMAC tokens in redacted outputs. Replacing it
+        changes every token, so tokens in earlier reports no longer match.
+      GenerateSecretString:
+        PasswordLength: 64
+        ExcludeUppercase: true
+        ExcludePunctuation: true
+        ExcludeCharacters: ghijklmnopqrstuvwxyz
+        IncludeSpace: false
+        RequireEachIncludedType: true
+
+  LogGroup:
+    Type: AWS::Logs::LogGroup
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      LogGroupName: !Sub /bccm/${AWS::StackName}
+      RetentionInDays: 365
+      KmsKeyId: !GetAtt EvidenceKey.Arn
+
+  Repository:
+    Type: AWS::ECR::Repository
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      ImageTagMutability: IMMUTABLE
+      ImageScanningConfiguration:
+        ScanOnPush: true
+      EncryptionConfiguration:
+        EncryptionType: KMS
+
+  Cluster:
+    Type: AWS::ECS::Cluster
+    Properties:
+      ClusterSettings:
+        - Name: containerInsights
+          Value: enabled
+
+  TaskSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: bccm collector task - HTTPS egress to AWS APIs only, no ingress
+      VpcId: !Ref VpcId
+      SecurityGroupEgress:
+        - IpProtocol: tcp
+          FromPort: 443
+          ToPort: 443
+          CidrIp: 0.0.0.0/0
+          Description: HTTPS to AWS service endpoints
+
+  TaskRole:
+    Type: AWS::IAM::Role
+    Properties:
+      Description: bccm collector task role - assumes bccm-readonly in member accounts
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: ecs-tasks.amazonaws.com
+            Action: sts:AssumeRole
+            Condition:
+              StringEquals:
+                aws:SourceAccount: !Ref AWS::AccountId
+
+  # A separate policy resource: the KMS key policy names the task role and the bucket uses the key, so
+  # the role itself must not depend on the bucket.
+  TaskRolePolicy:
+    Type: AWS::IAM::RolePolicy
+    Properties:
+      RoleName: !Ref TaskRole
+      PolicyName: bccm-task
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: AssumeMemberReadOnlyRole
+            Effect: Allow
+            Action: sts:AssumeRole
+            Resource: arn:aws:iam::*:role/bccm-readonly
+            Condition:
+              StringEquals:
+                aws:PrincipalOrgID: !Ref OrgId
+          - Sid: EvidenceObjects
+            Effect: Allow
+            Action:
+              - s3:PutObject
+              - s3:GetObject
+            Resource: !Sub ${EvidenceBucket.Arn}/*
+          - Sid: EvidenceListing
+            Effect: Allow
+            Action: s3:ListBucket
+            Resource: !GetAtt EvidenceBucket.Arn
+          - Sid: RedactionKey
+            Effect: Allow
+            Action: secretsmanager:GetSecretValue
+            Resource: !Ref RedactionKeySecret
+
+  ExecutionRole:
+    Type: AWS::IAM::Role
+    Properties:
+      Description: bccm task execution role - image pull, logs and the redaction-key secret
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: ecs-tasks.amazonaws.com
+            Action: sts:AssumeRole
+            Condition:
+              StringEquals:
+                aws:SourceAccount: !Ref AWS::AccountId
+      Policies:
+        - PolicyName: bccm-execution
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Sid: EcrAuth
+                Effect: Allow
+                Action: ecr:GetAuthorizationToken
+                Resource: "*"
+              - Sid: EcrPull
+                Effect: Allow
+                Action:
+                  - ecr:BatchCheckLayerAvailability
+                  - ecr:BatchGetImage
+                  - ecr:GetDownloadUrlForLayer
+                Resource: !GetAtt Repository.Arn
+              - Sid: Logs
+                Effect: Allow
+                Action:
+                  - logs:CreateLogStream
+                  - logs:PutLogEvents
+                Resource: !Sub ${LogGroup.Arn}
+              - Sid: RedactionKey
+                Effect: Allow
+                Action: secretsmanager:GetSecretValue
+                Resource: !Ref RedactionKeySecret
+
+  TaskDefinition:
+    Type: AWS::ECS::TaskDefinition
+    Properties:
+      Family: !Sub bccm-collect-${AWS::StackName}
+      RequiresCompatibilities:
+        - FARGATE
+      NetworkMode: awsvpc
+      Cpu: "1024"
+      Memory: "4096"
+      RuntimePlatform:
+        OperatingSystemFamily: LINUX
+        CpuArchitecture: X86_64
+      TaskRoleArn: !GetAtt TaskRole.Arn
+      ExecutionRoleArn: !GetAtt ExecutionRole.Arn
+      Volumes:
+        - Name: scratch
+      ContainerDefinitions:
+        - Name: bccm
+          Image: !Ref ImageUri
+          Essential: true
+          EntryPoint:
+            - python
+            - /app/deploy/aws/entrypoint.py
+          ReadonlyRootFilesystem: true
+          MountPoints:
+            - SourceVolume: scratch
+              ContainerPath: /tmp
+              ReadOnly: false
+          Environment:
+            - Name: EVIDENCE_BUCKET
+              Value: !Ref EvidenceBucket
+            - Name: PROFILE_S3_KEY
+              Value: !Ref ProfileS3Key
+            - Name: AWS_DEFAULT_REGION
+              Value: !Ref AWS::Region
+            - Name: AWS_STS_REGIONAL_ENDPOINTS
+              Value: regional
+            - Name: HOME
+              Value: /tmp
+            - Name: TMPDIR
+              Value: /tmp
+          Secrets:
+            - Name: BCCM_REDACTION_KEY
+              ValueFrom: !Ref RedactionKeySecret
+          LogConfiguration:
+            LogDriver: awslogs
+            Options:
+              awslogs-group: !Ref LogGroup
+              awslogs-region: !Ref AWS::Region
+              awslogs-stream-prefix: bccm
+
+  ScheduleRole:
+    Type: AWS::IAM::Role
+    Properties:
+      Description: EventBridge role that starts the bccm task
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: events.amazonaws.com
+            Action: sts:AssumeRole
+            Condition:
+              StringEquals:
+                aws:SourceAccount: !Ref AWS::AccountId
+      Policies:
+        - PolicyName: bccm-run-task
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Sid: RunTask
+                Effect: Allow
+                Action: ecs:RunTask
+                Resource: !Ref TaskDefinition
+                Condition:
+                  ArnEquals:
+                    ecs:cluster: !GetAtt Cluster.Arn
+              - Sid: PassTaskRoles
+                Effect: Allow
+                Action: iam:PassRole
+                Resource:
+                  - !GetAtt TaskRole.Arn
+                  - !GetAtt ExecutionRole.Arn
+                Condition:
+                  StringEquals:
+                    iam:PassedToService: ecs-tasks.amazonaws.com
+
+  Schedule:
+    Type: AWS::Events::Rule
+    DependsOn: TaskRolePolicy
+    Properties:
+      Description: Daily bccm evidence collection and redacted reports
+      ScheduleExpression: !Ref ScheduleExpression
+      State: ENABLED
+      Targets:
+        - Id: bccm-collect
+          Arn: !GetAtt Cluster.Arn
+          RoleArn: !GetAtt ScheduleRole.Arn
+          EcsParameters:
+            LaunchType: FARGATE
+            PlatformVersion: LATEST
+            TaskCount: 1
+            TaskDefinitionArn: !Ref TaskDefinition
+            NetworkConfiguration:
+              AwsVpcConfiguration:
+                AssignPublicIp: DISABLED
+                Subnets: !Ref SubnetIds
+                SecurityGroups:
+                  - !Ref TaskSecurityGroup
+
+Outputs:
+  EvidenceBucketName:
+    Value: !Ref EvidenceBucket
+  TaskRoleArn:
+    Description: Pass this as ComplianceTaskRoleArn to member-readonly-role.yaml.
+    Value: !GetAtt TaskRole.Arn
+  RepositoryUri:
+    Value: !GetAtt Repository.RepositoryUri
+  ClusterArn:
+    Value: !GetAtt Cluster.Arn
+  EvidenceKeyArn:
+    Value: !GetAtt EvidenceKey.Arn
+  RedactionKeySecretArn:
+    Value: !Ref RedactionKeySecret

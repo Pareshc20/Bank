@@ -1,0 +1,68 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >-
+  bccm-readonly role for each in-scope account (deploy with a StackSet, one stack instance per account in
+  ap-south-1; IAM is global). Read-only: SecurityAudit plus the few read calls the checks need that
+  SecurityAudit lacks, and an explicit Deny on data-plane reads.
+
+Rules:
+  IndianRegionOnly:
+    Assertions:
+      - Assert: !Contains [[ap-south-1, ap-south-2], !Ref "AWS::Region"]
+        AssertDescription: Deploy only in ap-south-1 (Mumbai) or ap-south-2 (Hyderabad).
+
+Parameters:
+  ComplianceTaskRoleArn:
+    Type: String
+    AllowedPattern: ^arn:aws[a-z-]*:iam::[0-9]{12}:role/.+$
+    Description: The TaskRoleArn output of the compliance-account stack; the only principal trusted.
+
+Resources:
+  ReadOnlyRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: bccm-readonly
+      Description: bccm read-only evidence collection (assumed by the compliance-account task role)
+      MaxSessionDuration: 3600
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              AWS: !Ref ComplianceTaskRoleArn
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/SecurityAudit
+      Policies:
+        - PolicyName: bccm-read-additions
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              # Read calls made by the checks that SecurityAudit does not grant (see deploy/aws/README.md).
+              - Sid: ReadCallsNotInSecurityAudit
+                Effect: Allow
+                Action:
+                  - cloudhsm:DescribeClusters
+                  - cloudhsm:ListTags
+                  - elasticfilesystem:ListTagsForResource
+                  - macie2:GetMacieSession
+                Resource: "*"
+        - PolicyName: bccm-deny-data-reads
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Sid: DenyDataPlaneReads
+                Effect: Deny
+                Action:
+                  - s3:GetObject
+                  - dynamodb:GetItem
+                  - dynamodb:Query
+                  - dynamodb:Scan
+                  - secretsmanager:GetSecretValue
+                  - kms:Decrypt
+                  - rds-data:*
+                  - ssm:GetParameter*
+                Resource: "*"
+
+Outputs:
+  RoleArn:
+    Value: !GetAtt ReadOnlyRole.Arn

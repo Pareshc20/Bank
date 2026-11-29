@@ -1,0 +1,80 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >-
+  OPTIONAL BASELINE (not part of the bccm runtime). Turns on an AWS Config recorder for all supported
+  resource types and a delivery channel to an existing S3 bucket in an Indian region. This changes the
+  bank's environment and incurs AWS Config charges per configuration item recorded; run it only under
+  the bank's own change approval. Record global resource types (IAM) in one region only.
+
+Rules:
+  IndianRegionOnly:
+    Assertions:
+      - Assert: !Contains [[ap-south-1, ap-south-2], !Ref "AWS::Region"]
+        AssertDescription: Deploy only in ap-south-1 (Mumbai) or ap-south-2 (Hyderabad).
+
+Parameters:
+  DeliveryBucketName:
+    Type: String
+    MinLength: 3
+    Description: Existing S3 bucket (in ap-south-1 or ap-south-2) that allows AWS Config delivery.
+  DeliveryKeyPrefix:
+    Type: String
+    Default: config
+  IncludeGlobalResourceTypes:
+    Type: String
+    Default: "true"
+    AllowedValues: ["true", "false"]
+    Description: true in exactly one region (normally ap-south-1), false elsewhere.
+
+Conditions:
+  RecordGlobal: !Equals [!Ref IncludeGlobalResourceTypes, "true"]
+
+Resources:
+  ConfigRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: config.amazonaws.com
+            Action: sts:AssumeRole
+            Condition:
+              StringEquals:
+                aws:SourceAccount: !Ref AWS::AccountId
+      ManagedPolicyArns:
+        - !Sub arn:${AWS::Partition}:iam::aws:policy/service-role/AWS_ConfigRole
+      Policies:
+        - PolicyName: config-delivery
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: s3:PutObject
+                Resource: !Sub arn:${AWS::Partition}:s3:::${DeliveryBucketName}/${DeliveryKeyPrefix}/AWSLogs/${AWS::AccountId}/*
+                Condition:
+                  StringEquals:
+                    s3:x-amz-acl: bucket-owner-full-control
+              - Effect: Allow
+                Action: s3:GetBucketAcl
+                Resource: !Sub arn:${AWS::Partition}:s3:::${DeliveryBucketName}
+
+  Recorder:
+    Type: AWS::Config::ConfigurationRecorder
+    Properties:
+      RoleARN: !GetAtt ConfigRole.Arn
+      RecordingGroup:
+        AllSupported: true
+        IncludeGlobalResourceTypes: !If [RecordGlobal, true, false]
+
+  DeliveryChannel:
+    Type: AWS::Config::DeliveryChannel
+    Properties:
+      S3BucketName: !Ref DeliveryBucketName
+      S3KeyPrefix: !Ref DeliveryKeyPrefix
+      ConfigSnapshotDeliveryProperties:
+        DeliveryFrequency: TwentyFour_Hours
+
+Outputs:
+  RecorderName:
+    Value: !Ref Recorder

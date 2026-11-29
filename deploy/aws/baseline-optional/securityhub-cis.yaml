@@ -1,0 +1,32 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >-
+  OPTIONAL BASELINE (not part of the bccm runtime). Enables Security Hub with the CIS AWS Foundations
+  Benchmark standard in this account and region. This changes the bank's environment and incurs Security
+  Hub (and AWS Config rule evaluation) charges; run it only under the bank's own change approval. CIS
+  controls need an AWS Config recorder (config-recorder.yaml).
+
+Rules:
+  IndianRegionOnly:
+    Assertions:
+      - Assert: !Contains [[ap-south-1, ap-south-2], !Ref "AWS::Region"]
+        AssertDescription: Deploy only in ap-south-1 (Mumbai) or ap-south-2 (Hyderabad).
+
+Resources:
+  Hub:
+    Type: AWS::SecurityHub::Hub
+    Properties:
+      EnableDefaultStandards: false
+      AutoEnableControls: true
+      # Per-standard findings keep the CIS GeneratorId (arn:aws:securityhub:::ruleset/cis-aws-foundations-benchmark/...)
+      # that the bccm securityhub-findings collector filters on.
+      ControlFindingGenerator: STANDARD_CONTROL
+
+  CisStandard:
+    Type: AWS::SecurityHub::Standard
+    DependsOn: Hub
+    Properties:
+      StandardsArn: arn:aws:securityhub:::ruleset/cis-aws-foundations-benchmark/v/1.2.0
+
+Outputs:
+  HubArn:
+    Value: !Ref Hub
