@@ -236,3 +236,43 @@ def collect_aws_cmd(ctx: click.Context, profile: Path, store_spec: str, role_nam
         click.echo(f"ERROR {e.args[0] if isinstance(e, KeyError) else e}")
         ctx.exit(1)
     click.echo(f"run {meta.run_id}: accounts={len(meta.accounts)} regions={','.join(meta.regions)}")
+
+
+@main.group()
+def evidence() -> None:
+    """Manual evidence manifests and import."""
+
+
+@evidence.command("template")
+@click.argument("profile", type=click.Path(exists=True, dir_okay=False, path_type=Path))
+@click.option("-o", "--output", "out", required=True, type=click.Path(dir_okay=False, path_type=Path))
+@click.pass_context
+def evidence_template_cmd(ctx: click.Context, profile: Path, out: Path) -> None:
+    """Write a manual-evidence manifest template for PROFILE."""
+    from .evidence.manual import write_manifest_template
+
+    repo, scoped = _scoped(ctx, profile)
+    write_manifest_template(scoped, repo, out)
+    click.echo(f"wrote {out}")
+
+
+@evidence.command("import")
+@click.argument("profile", type=click.Path(exists=True, dir_okay=False, path_type=Path))
+@click.argument("manifest", type=click.Path(exists=True, dir_okay=False, path_type=Path))
+@click.option("--store", "store_spec", required=True, help="Evidence store: a directory or s3://bucket/prefix.")
+@click.option("--base-dir", type=click.Path(exists=True, file_okay=False, path_type=Path), default=None,
+              help="Folder that manifest document paths are relative to (default: the manifest's folder).")
+@click.pass_context
+def evidence_import_cmd(ctx: click.Context, profile: Path, manifest: Path, store_spec: str,
+                        base_dir: Path | None) -> None:
+    """Import manual evidence listed in MANIFEST for PROFILE."""
+    from .evidence.manual import import_manifest
+    from .evidence.store import open_store
+
+    _, scoped = _scoped(ctx, profile)
+    try:
+        meta = import_manifest(manifest, base_dir or manifest.parent, scoped, open_store(store_spec))
+    except (ValueError, FileExistsError) as e:
+        click.echo(f"ERROR {e}")
+        ctx.exit(1)
+    click.echo(f"run {meta.run_id}: manual evidence imported")
