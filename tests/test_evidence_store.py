@@ -1,0 +1,86 @@
+import hashlib
+from datetime import datetime, timezone
+
+import boto3
+import pytest
+from moto import mock_aws
+
+from bccm import __version__
+from bccm.evidence.model import EvidenceRecord, RunMeta, new_run_id
+from bccm.evidence.store import LocalStore, S3Store, open_store
+
+
+def rec(**kw):
+    d = dict(
+        control_id="C-1", cloud="aws", account="111122223333", region="ap-south-1",
+        resource_id="r-1", result="pass", checked_at="2026-11-28T10:00:00Z",
+        collector="custodian/0.9.53", module_version=__version__, policy_id="p1",
+        run_id="20261128T100000Z", raw_artefact_uri=None, raw_artefact_sha256=None,
+        config_snapshot_uri=None, config_snapshot_sha256=None, attested_by=None, note=None,
+    )
+    d.update(kw)
+    return EvidenceRecord(**d)
+
+
+def meta(run_id="20261128T100000Z"):
+    return RunMeta(run_id, "2026-11-28T10:00:00Z", "2026-11-28T10:05:00Z", __version__,
+                   "aws", ("111122223333",), ("ap-south-1",), {"c7n": "0.9.53"})
+
+
+def test_new_run_id():
+    assert new_run_id(datetime(2026, 11, 28, 10, 0, 0, tzinfo=timezone.utc)) == "20261128T100000Z"
+
+
+def test_put_raw_is_content_addressed(tmp_path):
+    s = LocalStore(tmp_path)
+    a = s.put_raw(b"hello", "json")
+    b = s.put_raw(b"hello", "json")
+    assert a == b
+    assert a[1] == hashlib.sha256(b"hello").hexdigest()
+    assert s.read_raw(a[0]) == b"hello"
+
+
+def test_write_and_read_back_run(tmp_path):
+    s = LocalStore(tmp_path)
+    records = [rec(), rec(resource_id="r-2", result="fail")]
+    s.write_run(meta(), records)
+    assert list(s.iter_runs()) == [meta()]
+    assert list(s.iter_records()) == records
+    assert (tmp_path / "runs/20261128T100000Z/records.jsonl").exists()
+
+
+def test_run_never_overwritten(tmp_path):
+    s = LocalStore(tmp_path)
+    s.write_run(meta(), [rec()])
+    with pytest.raises(FileExistsError):
+        s.write_run(meta(), [rec()])
+
+
+def test_invalid_record_rejected(tmp_path):
+    s = LocalStore(tmp_path)
+    with pytest.raises(ValueError, match="result"):
+        s.write_run(meta(), [rec(result="ok")])
+    assert not (tmp_path / "runs").exists() or not list((tmp_path / "runs").iterdir())
+
+
+@mock_aws
+def test_s3_store_roundtrip():
+    boto3.client("s3", region_name="ap-south-1").create_bucket(
+        Bucket="evbucket", CreateBucketConfiguration={"LocationConstraint": "ap-south-1"})
+    s = S3Store("evbucket", "ev")
+    uri, sha = s.put_raw(b"x", "json")
+    assert uri == f"s3://evbucket/ev/raw/{sha}.json"
+    assert s.put_raw(b"x", "json") == (uri, sha)
+    assert s.read_raw(uri) == b"x"
+    s.write_run(meta(), [rec(raw_artefact_uri=uri, raw_artefact_sha256=sha)])
+    assert list(s.iter_runs()) == [meta()]
+    assert list(s.iter_records())[0].raw_artefact_sha256 == sha
+    with pytest.raises(FileExistsError):
+        s.write_run(meta(), [rec()])
+
+
+def test_open_store_dispatch(tmp_path):
+    assert isinstance(open_store(str(tmp_path)), LocalStore)
+    with mock_aws():
+        s = open_store("s3://bucket/pre/fix")
+        assert isinstance(s, S3Store) and s.bucket == "bucket" and s.prefix == "pre/fix"
