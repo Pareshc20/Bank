@@ -1,0 +1,6 @@
+control_id: CTL-CON-001
+cloud: aws
+coverage: none
+manual_evidence:
+- Contract clause extract
+- Legal review note

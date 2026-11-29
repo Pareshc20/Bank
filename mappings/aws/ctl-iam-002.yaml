@@ -1,0 +1,6 @@
+control_id: CTL-IAM-002
+cloud: aws
+coverage: full
+custodian_policies:
+- ctl-iam-002-policy-allows-all
+regions: global

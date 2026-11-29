@@ -1,0 +1,8 @@
+control_id: CTL-LOG-002
+cloud: aws
+coverage: full
+custodian_policies:
+- ctl-log-002-log-group-retention-short
+collectors:
+- trail-bucket-retention
+regions: india

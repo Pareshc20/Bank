@@ -1,0 +1,9 @@
+control_id: CTL-INC-001
+cloud: aws
+coverage: full
+custodian_policies:
+- ctl-inc-001-guardduty-disabled
+- ctl-inc-001-securityhub-disabled
+collectors:
+- securityhub-findings
+regions: india

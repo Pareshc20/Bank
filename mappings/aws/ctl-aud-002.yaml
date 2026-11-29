@@ -1,0 +1,6 @@
+control_id: CTL-AUD-002
+cloud: aws
+coverage: none
+manual_evidence:
+- Evidence pack index
+- Latest pack

@@ -1,0 +1,8 @@
+control_id: CTL-LOG-001
+cloud: aws
+coverage: full
+custodian_policies:
+- ctl-log-001-no-multiregion-trail
+collectors:
+- config-recorder-status
+regions: global

@@ -1,7 +1,9 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
+
+from .mappings import Mapping
 
 
 @dataclass(frozen=True)
@@ -89,6 +91,7 @@ class Repo:
     controls: tuple[Control, ...]
     overlays: dict[str, Overlay]
     localisation_exceptions: tuple[dict, ...] = ()
+    mappings: dict[tuple[str, str], Mapping] = field(default_factory=dict)
 
     def clause(self, id: str) -> Clause:
         for reg in self.regulations:

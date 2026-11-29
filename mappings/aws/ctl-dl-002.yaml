@@ -1,0 +1,6 @@
+control_id: CTL-DL-002
+cloud: aws
+coverage: full
+collectors:
+- org-region-guardrail
+regions: global

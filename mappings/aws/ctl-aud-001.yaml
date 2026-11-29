@@ -1,0 +1,6 @@
+control_id: CTL-AUD-001
+cloud: aws
+coverage: none
+manual_evidence:
+- IS audit report
+- Management responses

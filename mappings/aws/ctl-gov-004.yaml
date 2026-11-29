@@ -1,0 +1,5 @@
+control_id: CTL-GOV-004
+cloud: aws
+coverage: none
+manual_evidence:
+- Board-approved cyber security policy

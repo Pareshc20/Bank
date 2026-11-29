@@ -1,0 +1,6 @@
+control_id: CTL-DLC-001
+cloud: aws
+coverage: partial
+collectors:
+- macie-status
+regions: india

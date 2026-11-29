@@ -1,0 +1,6 @@
+control_id: CTL-EXIT-001
+cloud: aws
+coverage: none
+manual_evidence:
+- Exit plan
+- Test results

@@ -1,0 +1,6 @@
+control_id: CTL-CON-004
+cloud: aws
+coverage: none
+manual_evidence:
+- Contract inventory with update status
+- Amendment records

@@ -1,0 +1,8 @@
+control_id: CTL-DL-003
+cloud: aws
+coverage: full
+custodian_policies:
+- ctl-dl-003-backup-vault-outside-india
+- ctl-dl-003-ebs-snapshot-outside-india
+- ctl-dl-003-rds-snapshot-outside-india
+regions: non-india

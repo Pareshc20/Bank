@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://bccm.local/schemas/mapping.schema.json",
+  "title": "Control to cloud checks mapping",
+  "type": "object",
+  "required": ["control_id", "cloud", "coverage"],
+  "additionalProperties": false,
+  "properties": {
+    "control_id": {"type": "string", "minLength": 1},
+    "cloud": {"type": "string", "minLength": 1},
+    "custodian_policies": {"type": "array", "items": {"type": "string", "minLength": 1}},
+    "collectors": {"type": "array", "items": {"type": "string", "minLength": 1}},
+    "regions": {"enum": ["all", "india", "non-india", "global"]},
+    "policy_regions": {
+      "type": "object",
+      "additionalProperties": {"enum": ["all", "india", "non-india", "global"]}
+    },
+    "manual_evidence": {"type": "array", "items": {"type": "string"}},
+    "coverage": {"enum": ["full", "partial", "none"]},
+    "note": {"type": "string"}
+  }
+}

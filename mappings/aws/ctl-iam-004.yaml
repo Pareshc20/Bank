@@ -1,0 +1,7 @@
+control_id: CTL-IAM-004
+cloud: aws
+coverage: none
+manual_evidence:
+- Access review records
+- Removal tickets
+note: automation planned

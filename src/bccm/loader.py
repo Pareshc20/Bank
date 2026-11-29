@@ -13,6 +13,7 @@ from jsonschema import Draft202012Validator
 from referencing import Registry, Resource
 from referencing.jsonschema import DRAFT202012
 
+from .mappings import Mapping
 from .model import (
     Clause,
     Control,
@@ -210,6 +211,25 @@ def load_repo(root: Path) -> Repo:
         tuple(_read(exc_path, "localisation_exceptions")["exceptions"]) if exc_path.exists() else ()
     )
 
+    mappings: dict[tuple[str, str], Mapping] = {}
+    for p in sorted((root / "mappings").glob("**/*.yaml")):
+        d = _read(p, "mapping")
+        key = (d["control_id"], d["cloud"])
+        if key in mappings:
+            raise SchemaError(str(p), f"duplicate mapping for {key[0]} on {key[1]} (also in {mappings[key].path})")
+        mappings[key] = Mapping(
+            control_id=d["control_id"],
+            cloud=d["cloud"],
+            custodian_policies=tuple(d.get("custodian_policies", [])),
+            collectors=tuple(d.get("collectors", [])),
+            regions=d.get("regions", "all"),
+            manual_evidence=tuple(d.get("manual_evidence", [])),
+            coverage=d["coverage"],
+            note=d.get("note", ""),
+            path=str(p),
+            policy_regions=dict(d.get("policy_regions", {})),
+        )
+
     return Repo(
         root=root,
         register_date=register_date,
@@ -217,6 +237,7 @@ def load_repo(root: Path) -> Repo:
         controls=tuple(controls),
         overlays=overlays,
         localisation_exceptions=localisation_exceptions,
+        mappings=mappings,
     )
 
 

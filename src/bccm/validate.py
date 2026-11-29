@@ -5,6 +5,9 @@ import re
 from dataclasses import dataclass
 from urllib.parse import urlparse
 
+import yaml
+
+from .mappings import COLLECTORS
 from .model import Control, Repo
 from .resolver import InvalidModification, apply_modification
 
@@ -97,7 +100,56 @@ def validate_repo(repo: Repo) -> list[Finding]:
                     err(ov.path, base.id, f"overlay {ov.id} modify: {msg}")
                 continue
             _check_control(merged, ov.path, clauses, out, f"overlay {ov.id} modify: ")
+    _check_mappings(repo, by_id, out)
     return out
+
+
+def _policy_names(repo: Repo, cloud: str) -> set[str] | None:
+    """Custodian policy names for a cloud, or None when checks/custodian/<cloud>/ does not exist."""
+    d = repo.root / "checks" / "custodian" / cloud
+    if not d.is_dir():
+        return None
+    names: set[str] = set()
+    for p in sorted(d.glob("*.yml")):
+        try:
+            data = yaml.safe_load(p.read_text(encoding="utf-8")) or {}
+        except (yaml.YAMLError, OSError, UnicodeDecodeError):
+            continue
+        for pol in data.get("policies", []) if isinstance(data, dict) else []:
+            if isinstance(pol, dict) and isinstance(pol.get("name"), str):
+                names.add(pol["name"])
+    return names
+
+
+def _check_mappings(repo: Repo, by_id: dict, out: list[Finding]) -> None:
+    known: dict[str, set[str] | None] = {}
+    for (cid, cloud), m in repo.mappings.items():
+        def err(msg: str, m=m) -> None:
+            out.append(Finding("error", m.path, m.control_id, msg))
+
+        ctl = by_id.get(cid)
+        if ctl is None:
+            err(f"mapping references unknown control {cid}")
+        if cloud not in known:
+            known[cloud] = _policy_names(repo, cloud)
+        if known[cloud] is not None:
+            for name in m.custodian_policies:
+                if name not in known[cloud]:
+                    err(f"unknown custodian policy {name}")
+        if cloud == "aws":
+            for name in m.collectors:
+                if name not in COLLECTORS:
+                    err(f"unknown collector {name}")
+        for name in m.policy_regions:
+            if name not in m.custodian_policies:
+                err(f"policy_regions names {name}, which is not in custodian_policies")
+        if ctl is not None and ctl.automation == "manual":
+            if m.coverage != "none":
+                err(f"control {cid} is manual so mapping coverage must be none, not {m.coverage}")
+            if m.custodian_policies or m.collectors:
+                err(f"control {cid} is manual so mapping must list no policies or collectors")
+        if m.coverage == "full" and not (m.custodian_policies or m.collectors):
+            err("coverage full requires at least one policy or collector")
 
 
 def _check_control(ctl: Control, path: str, clauses: dict, out: list[Finding], prefix: str = "") -> None:

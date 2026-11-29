@@ -1,0 +1,6 @@
+control_id: CTL-GOV-001
+cloud: aws
+coverage: none
+manual_evidence:
+- Board-approved policy
+- Board or committee minutes

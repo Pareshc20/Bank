@@ -1,0 +1,7 @@
+control_id: CTL-DD-001
+cloud: aws
+coverage: none
+manual_evidence:
+- Collected certificates and reports
+- Review notes covering scope and expiry
+note: automation planned

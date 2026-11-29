@@ -1,0 +1,6 @@
+control_id: CTL-BCP-001
+cloud: aws
+coverage: partial
+custodian_policies:
+- ctl-bcp-001-backup-copy-outside-india
+regions: india

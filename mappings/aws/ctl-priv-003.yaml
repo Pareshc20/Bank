@@ -1,0 +1,5 @@
+control_id: CTL-PRIV-003
+cloud: aws
+coverage: none
+manual_evidence:
+- Security practices documentation

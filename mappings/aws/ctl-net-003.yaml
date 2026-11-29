@@ -1,0 +1,6 @@
+control_id: CTL-NET-003
+cloud: aws
+coverage: full
+custodian_policies:
+- ctl-net-003-alb-internet-facing-no-waf
+regions: india

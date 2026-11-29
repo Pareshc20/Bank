@@ -1,0 +1,6 @@
+control_id: CTL-VUL-001
+cloud: aws
+coverage: full
+collectors:
+- securityhub-findings
+regions: india

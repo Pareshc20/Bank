@@ -1,0 +1,6 @@
+control_id: CTL-VUL-003
+cloud: aws
+coverage: none
+manual_evidence:
+- VAPT report
+- Closure tracker

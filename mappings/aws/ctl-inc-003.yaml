@@ -1,0 +1,5 @@
+control_id: CTL-INC-003
+cloud: aws
+coverage: none
+manual_evidence:
+- Designation record

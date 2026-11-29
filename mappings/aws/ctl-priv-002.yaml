@@ -1,0 +1,6 @@
+control_id: CTL-PRIV-002
+cloud: aws
+coverage: none
+manual_evidence:
+- DPIA reports
+- Audit report

@@ -1,0 +1,7 @@
+control_id: CTL-IAM-005
+cloud: aws
+coverage: partial
+custodian_policies:
+- ctl-iam-005-unused-credentials
+regions: global
+note: The 90-day unused threshold is a policy variable with a default of 90; the bank may adjust it.

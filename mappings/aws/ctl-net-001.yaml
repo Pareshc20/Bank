@@ -1,0 +1,11 @@
+control_id: CTL-NET-001
+cloud: aws
+coverage: full
+custodian_policies:
+- ctl-net-001-sg-open-ingress
+- ctl-net-001-s3-public
+- ctl-net-001-rds-public
+- ctl-net-001-ebs-snapshot-public
+regions: india
+policy_regions:
+  ctl-net-001-s3-public: global

@@ -1,0 +1,6 @@
+control_id: CTL-BCP-002
+cloud: aws
+coverage: partial
+custodian_policies:
+- ctl-bcp-002-rds-backups-disabled
+regions: india

@@ -1,0 +1,7 @@
+control_id: CTL-INC-002
+cloud: aws
+coverage: none
+manual_evidence:
+- Incident reporting procedure
+- Reporting timeline records
+note: automation planned

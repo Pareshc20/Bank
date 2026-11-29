@@ -1,0 +1,10 @@
+control_id: CTL-KMS-002
+cloud: aws
+coverage: full
+custodian_policies:
+- ctl-kms-002-alb-http-listener-no-redirect
+- ctl-kms-002-alb-tls-policy-below-1-2
+- ctl-kms-002-s3-allows-non-tls
+regions: india
+policy_regions:
+  ctl-kms-002-s3-allows-non-tls: global

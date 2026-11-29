@@ -1,0 +1,6 @@
+control_id: CTL-AUD-003
+cloud: aws
+coverage: none
+manual_evidence:
+- Notification status
+- Obligation tracker

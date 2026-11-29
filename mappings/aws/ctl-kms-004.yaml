@@ -1,0 +1,6 @@
+control_id: CTL-KMS-004
+cloud: aws
+coverage: full
+custodian_policies:
+- ctl-kms-004-no-active-cloudhsm
+regions: india

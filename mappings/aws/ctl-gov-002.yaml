@@ -1,0 +1,5 @@
+control_id: CTL-GOV-002
+cloud: aws
+coverage: none
+manual_evidence:
+- Materiality assessment record per arrangement

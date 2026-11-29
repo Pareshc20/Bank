@@ -1,0 +1,6 @@
+control_id: CTL-DL-004
+cloud: aws
+coverage: none
+manual_evidence:
+- Offshore processing log
+- Deletion confirmations

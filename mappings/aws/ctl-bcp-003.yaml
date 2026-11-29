@@ -1,0 +1,6 @@
+control_id: CTL-BCP-003
+cloud: aws
+coverage: none
+manual_evidence:
+- Drill reports
+- Remediation tracker

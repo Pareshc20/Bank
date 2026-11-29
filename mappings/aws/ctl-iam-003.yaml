@@ -1,0 +1,7 @@
+control_id: CTL-IAM-003
+cloud: aws
+coverage: full
+custodian_policies:
+- ctl-iam-003-root-no-mfa
+- ctl-iam-003-root-access-keys
+regions: global

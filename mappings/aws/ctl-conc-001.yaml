@@ -1,0 +1,5 @@
+control_id: CTL-CONC-001
+cloud: aws
+coverage: none
+manual_evidence:
+- Concentration risk assessment

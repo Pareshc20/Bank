@@ -1,0 +1,6 @@
+control_id: CTL-INC-004
+cloud: aws
+coverage: none
+manual_evidence:
+- Breach notification procedure
+- Notification templates

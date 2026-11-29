@@ -1,0 +1,21 @@
+control_id: CTL-DL-001
+cloud: aws
+coverage: full
+custodian_policies:
+- ctl-dl-001-ec2-outside-india
+- ctl-dl-001-ebs-outside-india
+- ctl-dl-001-rds-outside-india
+- ctl-dl-001-rds-cluster-outside-india
+- ctl-dl-001-dynamodb-table-outside-india
+- ctl-dl-001-lambda-outside-india
+- ctl-dl-001-efs-outside-india
+- ctl-dl-001-sqs-outside-india
+- ctl-dl-001-sns-outside-india
+- ctl-dl-001-kinesis-outside-india
+- ctl-dl-001-redshift-outside-india
+- ctl-dl-001-secrets-manager-outside-india
+- ctl-dl-001-ecr-outside-india
+- ctl-dl-001-s3-outside-india
+regions: non-india
+policy_regions:
+  ctl-dl-001-s3-outside-india: global

@@ -1,0 +1,6 @@
+control_id: CTL-LOG-003
+cloud: aws
+coverage: none
+manual_evidence:
+- NTP configuration samples
+note: automation planned

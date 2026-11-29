@@ -1,0 +1,6 @@
+control_id: CTL-VUL-002
+cloud: aws
+coverage: full
+custodian_policies:
+- ctl-vul-002-ec2-not-ssm-managed
+regions: india

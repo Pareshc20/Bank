@@ -1,0 +1,6 @@
+control_id: CTL-EXIT-002
+cloud: aws
+coverage: none
+manual_evidence:
+- Data return record
+- Deletion confirmation

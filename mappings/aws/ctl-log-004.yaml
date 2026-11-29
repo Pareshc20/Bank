@@ -1,0 +1,7 @@
+control_id: CTL-LOG-004
+cloud: aws
+coverage: none
+manual_evidence:
+- Log forwarding configuration
+- SOC onboarding record
+note: automation planned

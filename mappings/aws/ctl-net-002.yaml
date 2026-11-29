@@ -1,0 +1,6 @@
+control_id: CTL-NET-002
+cloud: aws
+coverage: full
+custodian_policies:
+- ctl-net-002-ec2-in-default-vpc
+regions: india

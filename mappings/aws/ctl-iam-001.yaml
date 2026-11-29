@@ -1,0 +1,6 @@
+control_id: CTL-IAM-001
+cloud: aws
+coverage: full
+custodian_policies:
+- ctl-iam-001-console-user-no-mfa
+regions: global

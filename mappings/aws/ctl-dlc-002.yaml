@@ -1,0 +1,7 @@
+control_id: CTL-DLC-002
+cloud: aws
+coverage: none
+manual_evidence:
+- Retention schedule
+- Deletion records
+note: automation planned

@@ -1,0 +1,6 @@
+control_id: CTL-GOV-003
+cloud: aws
+coverage: none
+manual_evidence:
+- Pre-adoption risk assessment
+- Risk acceptance sign-off
