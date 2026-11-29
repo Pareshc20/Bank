@@ -164,7 +164,14 @@ footer .wrap{padding-block:28px 40px;display:grid;gap:18px;font-size:12px;color:
   details .more{display:grid!important}
   .tint{background:none}
 }
-.view[hidden]{display:none!important}
+[hidden]{display:none!important}
+.posture .sub,.posture .eyebrow{max-width:100%;text-wrap:balance}
+.bar .name{min-width:0}
+@media (max-width:700px){
+  #theme{font-size:0;padding:6px 10px}
+  #theme::before{content:"\25D0";font-size:14px}
+  .chipmode{max-width:38vw;overflow:hidden;text-overflow:ellipsis}
+}
 .chipmode{font-size:12px;border-radius:980px;padding:4px 10px;white-space:nowrap;background:var(--tint);color:var(--muted)}
 .chipmode.warn{background:var(--warn-bg);color:var(--warn)}
 .chipmode.ok{background:var(--ok-bg);color:var(--low)}

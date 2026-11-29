@@ -21,3 +21,4 @@ jobs:
         with:
           node-version: "22"
       - run: node --test portal/tests/logic.test.mjs
+      - run: npx --yes playwright@1 install --with-deps chromium && npm i --no-save playwright@1 && node --test portal/tests/smoke.test.mjs
