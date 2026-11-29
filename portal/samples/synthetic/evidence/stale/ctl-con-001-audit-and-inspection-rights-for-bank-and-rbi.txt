@@ -1,0 +1,9 @@
+SYNTHETIC TEST DOCUMENT — NOT A REAL BANK DOCUMENT
+
+Control: CTL-CON-001 — Audit and inspection rights for bank and RBI
+Prepared for: Synthetic Commercial Bank Ltd (fictitious)
+Document date: 2025-10-05
+Purpose: evidence for "Contracts give the bank and the regulator the right to audit and inspect the provider and its subcontractors."
+Expected evidence: Contract clause extract; Legal review note
+
+This file exists only so the portal can fingerprint it during testing.

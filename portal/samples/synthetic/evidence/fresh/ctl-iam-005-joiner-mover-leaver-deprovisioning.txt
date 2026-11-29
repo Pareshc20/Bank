@@ -1,0 +1,9 @@
+SYNTHETIC TEST DOCUMENT — NOT A REAL BANK DOCUMENT
+
+Control: CTL-IAM-005 — Joiner/mover/leaver deprovisioning
+Prepared for: Synthetic Commercial Bank Ltd (fictitious)
+Document date: 2026-11-09
+Purpose: evidence for "Access is granted, changed and removed promptly as staff join, move or leave."
+Expected evidence: Leaver samples; Provisioning workflow evidence
+
+This file exists only so the portal can fingerprint it during testing.

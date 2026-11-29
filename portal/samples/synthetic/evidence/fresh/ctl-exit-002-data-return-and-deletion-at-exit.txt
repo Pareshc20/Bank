@@ -1,0 +1,9 @@
+SYNTHETIC TEST DOCUMENT — NOT A REAL BANK DOCUMENT
+
+Control: CTL-EXIT-002 — Data return and deletion at exit
+Prepared for: Synthetic Commercial Bank Ltd (fictitious)
+Document date: 2026-11-09
+Purpose: evidence for "At exit, data is returned to the bank and then deleted by the provider with confirmation."
+Expected evidence: Data return record; Deletion confirmation
+
+This file exists only so the portal can fingerprint it during testing.

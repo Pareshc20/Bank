@@ -1,0 +1,9 @@
+SYNTHETIC TEST DOCUMENT — NOT A REAL BANK DOCUMENT
+
+Control: CTL-CON-003 — Subcontracting approval and visibility
+Prepared for: Synthetic Commercial Bank Ltd (fictitious)
+Document date: 2026-11-09
+Purpose: evidence for "Subcontracting by the provider requires the bank's visibility and approval."
+Expected evidence: Subcontractor list; Approval records
+
+This file exists only so the portal can fingerprint it during testing.

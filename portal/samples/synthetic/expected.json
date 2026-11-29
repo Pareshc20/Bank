@@ -1,0 +1,85 @@
+{
+  "as_of": "2026-11-29",
+  "steps": [
+    {
+      "step": "1",
+      "posture": "High risk",
+      "high": 29,
+      "medium": 16,
+      "low": 2,
+      "passing": 0,
+      "total": 47,
+      "provisional": false
+    },
+    {
+      "step": "2",
+      "posture": "High risk",
+      "high": 20,
+      "medium": 18,
+      "low": 2,
+      "passing": 7,
+      "total": 47,
+      "provisional": false
+    },
+    {
+      "step": "3",
+      "posture": "High risk",
+      "high": 12,
+      "medium": 19,
+      "low": 2,
+      "passing": 14,
+      "total": 47,
+      "provisional": false
+    },
+    {
+      "step": "4",
+      "posture": "High risk",
+      "high": 12,
+      "medium": 16,
+      "low": 2,
+      "passing": 17,
+      "total": 47,
+      "provisional": false
+    },
+    {
+      "step": "5",
+      "posture": "No open gaps",
+      "high": 0,
+      "medium": 0,
+      "low": 0,
+      "passing": 47,
+      "total": 47,
+      "provisional": false
+    },
+    {
+      "step": "6",
+      "posture": "No open gaps",
+      "high": 0,
+      "medium": 0,
+      "low": 0,
+      "passing": 47,
+      "total": 47,
+      "provisional": false
+    },
+    {
+      "step": "7",
+      "posture": "High risk",
+      "high": 12,
+      "medium": 15,
+      "low": 2,
+      "passing": 18,
+      "total": 47,
+      "provisional": false
+    },
+    {
+      "step": "8",
+      "posture": "High risk",
+      "high": 14,
+      "medium": 15,
+      "low": 2,
+      "passing": 12,
+      "total": 43,
+      "provisional": true
+    }
+  ]
+}

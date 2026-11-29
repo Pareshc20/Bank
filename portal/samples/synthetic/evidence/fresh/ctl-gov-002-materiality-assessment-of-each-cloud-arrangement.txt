@@ -1,0 +1,9 @@
+SYNTHETIC TEST DOCUMENT — NOT A REAL BANK DOCUMENT
+
+Control: CTL-GOV-002 — Materiality assessment of each cloud arrangement
+Prepared for: Synthetic Commercial Bank Ltd (fictitious)
+Document date: 2026-11-09
+Purpose: evidence for "Each cloud arrangement is assessed for materiality and the result drives the level of oversight."
+Expected evidence: Materiality assessment record per arrangement
+
+This file exists only so the portal can fingerprint it during testing.

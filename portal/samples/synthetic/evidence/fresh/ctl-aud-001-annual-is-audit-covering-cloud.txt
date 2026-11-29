@@ -1,0 +1,9 @@
+SYNTHETIC TEST DOCUMENT — NOT A REAL BANK DOCUMENT
+
+Control: CTL-AUD-001 — Annual IS audit covering cloud
+Prepared for: Synthetic Commercial Bank Ltd (fictitious)
+Document date: 2026-11-09
+Purpose: evidence for "An annual information systems audit includes the cloud estate."
+Expected evidence: IS audit report; Management responses
+
+This file exists only so the portal can fingerprint it during testing.

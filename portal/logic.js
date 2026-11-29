@@ -30,6 +30,10 @@
 
   function scope(data, profile, asOf) {
     const byId = Object.fromEntries(data.clauses.map((k) => [k.id, k]));
+    // Bank types without their own clauses yet are assessed against the SCB baseline, marked provisional.
+    const hasOwn = data.clauses.some((k) => k.bank_types.includes(profile.bank_type));
+    const provisional = !hasOwn && profile.bank_type !== "scb";
+    if (provisional) profile = { ...profile, bank_type: "scb" };
     const current = [], upcoming = [], hidden = [];
     for (const c of data.controls) {
       const flagsOk = c.flags.length === 0 || c.flags.some((f) => (profile.flags || []).includes(f));
@@ -39,7 +43,7 @@
       const scoped = { ...c, applicable: applicable.map((k) => k.id), effective: eff };
       (eff === null || eff <= asOf ? current : upcoming).push(scoped);
     }
-    return { current, upcoming, hidden };
+    return { current, upcoming, hidden, provisional };
   }
 
   function parseScan(text) {

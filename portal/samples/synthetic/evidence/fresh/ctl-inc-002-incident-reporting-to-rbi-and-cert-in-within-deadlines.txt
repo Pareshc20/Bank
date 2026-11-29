@@ -1,0 +1,9 @@
+SYNTHETIC TEST DOCUMENT — NOT A REAL BANK DOCUMENT
+
+Control: CTL-INC-002 — Incident reporting to RBI and CERT-In within deadlines
+Prepared for: Synthetic Commercial Bank Ltd (fictitious)
+Document date: 2026-11-09
+Purpose: evidence for "Incidents are reported to the regulator and to CERT-In within the required deadlines, and the provider reports to the bank in time."
+Expected evidence: Incident reporting procedure; Reporting timeline records
+
+This file exists only so the portal can fingerprint it during testing.

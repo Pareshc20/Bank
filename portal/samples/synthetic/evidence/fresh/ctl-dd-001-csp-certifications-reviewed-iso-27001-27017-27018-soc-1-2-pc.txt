@@ -1,0 +1,9 @@
+SYNTHETIC TEST DOCUMENT — NOT A REAL BANK DOCUMENT
+
+Control: CTL-DD-001 — CSP certifications reviewed (ISO 27001/27017/27018, SOC 1/2, PCI DSS)
+Prepared for: Synthetic Commercial Bank Ltd (fictitious)
+Document date: 2026-11-09
+Purpose: evidence for "The bank reviews the provider's independent certifications and assurance reports and notes their scope and currency."
+Expected evidence: Collected certificates and reports; Review notes covering scope and expiry
+
+This file exists only so the portal can fingerprint it during testing.

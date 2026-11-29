@@ -1,0 +1,42 @@
+{
+  "scb-aws": {
+    "bank_name": "Synthetic Commercial Bank Ltd",
+    "bank_type": "scb",
+    "clouds": [
+      "aws"
+    ],
+    "flags": [
+      "payment_data",
+      "personal_data"
+    ],
+    "activities": []
+  },
+  "ucb-azure-oci": {
+    "bank_name": "Synthetic Co-operative Bank",
+    "bank_type": "ucb",
+    "clouds": [
+      "azure",
+      "oci"
+    ],
+    "flags": [
+      "personal_data"
+    ],
+    "activities": []
+  },
+  "scb-sebi-multicloud": {
+    "bank_name": "Synthetic Capital Bank Ltd",
+    "bank_type": "scb",
+    "clouds": [
+      "aws",
+      "gcp"
+    ],
+    "flags": [
+      "payment_data",
+      "personal_data",
+      "critical_system"
+    ],
+    "activities": [
+      "sebi-qualified-re"
+    ]
+  }
+}

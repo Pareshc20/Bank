@@ -1,0 +1,9 @@
+SYNTHETIC TEST DOCUMENT — NOT A REAL BANK DOCUMENT
+
+Control: CTL-GOV-003 — Risk assessment before cloud adoption
+Prepared for: Synthetic Commercial Bank Ltd (fictitious)
+Document date: 2026-11-09
+Purpose: evidence for "A documented risk assessment is completed before a workload is moved to cloud."
+Expected evidence: Pre-adoption risk assessment; Risk acceptance sign-off
+
+This file exists only so the portal can fingerprint it during testing.

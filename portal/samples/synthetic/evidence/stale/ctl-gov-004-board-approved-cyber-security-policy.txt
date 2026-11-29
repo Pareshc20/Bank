@@ -1,0 +1,9 @@
+SYNTHETIC TEST DOCUMENT — NOT A REAL BANK DOCUMENT
+
+Control: CTL-GOV-004 — Board-approved cyber security policy
+Prepared for: Synthetic Commercial Bank Ltd (fictitious)
+Document date: 2025-10-05
+Purpose: evidence for "The board has approved a cyber security policy that covers cloud environments."
+Expected evidence: Board-approved cyber security policy
+
+This file exists only so the portal can fingerprint it during testing.

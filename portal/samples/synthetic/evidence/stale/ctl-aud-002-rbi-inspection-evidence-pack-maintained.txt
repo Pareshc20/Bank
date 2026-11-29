@@ -1,0 +1,9 @@
+SYNTHETIC TEST DOCUMENT — NOT A REAL BANK DOCUMENT
+
+Control: CTL-AUD-002 — RBI inspection evidence pack maintained
+Prepared for: Synthetic Commercial Bank Ltd (fictitious)
+Document date: 2025-10-05
+Purpose: evidence for "An evidence pack is maintained so that regulator inspection requests can be answered promptly."
+Expected evidence: Evidence pack index; Latest pack
+
+This file exists only so the portal can fingerprint it during testing.
