@@ -1,0 +1,146 @@
+import json
+import shutil
+import subprocess
+from datetime import datetime, timezone
+from pathlib import Path
+
+import pytest
+
+from bccm.evidence.model import EvidenceRecord
+from bccm.loader import load_profile, load_repo
+from bccm.resolver import resolve
+from bccm.status import control_statuses
+
+MINI = Path(__file__).parent / "fixtures" / "mini_repo"
+REAL = Path(__file__).parent.parent
+NOW = datetime(2026, 11, 29, 6, 0, tzinfo=timezone.utc)
+
+
+@pytest.fixture(scope="module")
+def real():
+    repo = load_repo(REAL)
+    return repo, resolve(repo, load_profile(REAL / "profiles" / "examples" / "scb-aws-payments.yaml"))
+
+
+@pytest.fixture
+def mini(tmp_path):
+    dst = tmp_path / "repo"
+    shutil.copytree(MINI, dst)
+    repo = load_repo(dst)
+    return repo, resolve(repo, load_profile(dst / "profiles" / "examples" / "scb-aws-payments.yaml"))
+
+
+def rec(cid, result, run="20261128T000000Z", at="2026-11-28T00:00:00Z", resource=None, policy="p1",
+        account="111111111111", region="ap-south-1", **kw):
+    return EvidenceRecord(control_id=cid, cloud="aws", account=account, region=region, resource_id=resource,
+                          result=result, checked_at=at, collector="custodian", module_version="0.2.0",
+                          policy_id=policy, run_id=run, **kw)
+
+
+def att(cid, at):
+    return rec(cid, "manual_attested", at=at, policy=None, account=None, region=None)
+
+
+def auto_id(scoped):
+    return next(s.control.id for s in scoped.current if s.control.automation == "automatable")
+
+
+def status_of(scoped, repo, records, cid):
+    return control_statuses(scoped, repo, records, NOW)[cid].status
+
+
+def test_latest_run_wins(real):
+    repo, scoped = real
+    c = auto_id(scoped)
+    old_fail = rec(c, "fail", run="20261127T000000Z", resource="vol-0123456789abcdef0")
+    new_pass = rec(c, "pass", run="20261128T000000Z")
+    assert status_of(scoped, repo, [old_fail, new_pass], c) == "pass"
+    assert status_of(scoped, repo, [new_pass, old_fail], c) == "pass"
+    new_fail = rec(c, "fail", run="20261129T000000Z", resource="vol-0123456789abcdef0")
+    assert status_of(scoped, repo, [old_fail, new_pass, new_fail], c) == "fail"
+    st = control_statuses(scoped, repo, [old_fail, new_pass, new_fail], NOW)[c]
+    assert st.counts["fail"] == 2 and st.counts["pass"] == 1
+
+
+def test_error_beats_pass(real):
+    repo, scoped = real
+    c = auto_id(scoped)
+    recs = [rec(c, "pass", region="ap-south-1"), rec(c, "error", region="ap-south-2")]
+    assert status_of(scoped, repo, recs, c) == "error"
+    assert status_of(scoped, repo, recs + [rec(c, "fail", policy="p2", resource="x")], c) == "fail"
+    assert status_of(scoped, repo, [], c) == "not_assessed"
+
+
+def test_partial_needs_both(mini):
+    repo, scoped = mini
+    c = "CTL-GOV-002"
+    p, a = rec(c, "pass"), att(c, "2026-11-20T00:00:00Z")
+    assert status_of(scoped, repo, [p, a], c) == "pass"
+    assert status_of(scoped, repo, [p], c) == "incomplete"
+    assert status_of(scoped, repo, [a], c) == "incomplete"
+    assert status_of(scoped, repo, [], c) == "not_assessed"
+    assert status_of(scoped, repo, [att(c, "2026-01-01T00:00:00Z")], c) == "stale"
+    assert status_of(scoped, repo, [rec(c, "fail"), a], c) == "fail"
+
+
+def test_stale_attestation(mini):
+    repo, scoped = mini
+    c = "CTL-GOV-001"  # annual: 366 days
+    assert status_of(scoped, repo, [att(c, "2026-11-20T00:00:00Z")], c) == "attested"
+    assert status_of(scoped, repo, [att(c, "2025-11-29T00:00:00Z")], c) == "attested"  # 365 days
+    assert status_of(scoped, repo, [att(c, "2025-11-28T23:59:00Z")], c) == "attested"  # 366 days
+    assert status_of(scoped, repo, [att(c, "2025-11-27T00:00:00Z")], c) == "stale"  # 367 days
+    old, new = att(c, "2024-01-01T00:00:00Z"), att(c, "2026-11-01T00:00:00Z")
+    assert status_of(scoped, repo, [old, new], c) == "attested"
+
+
+def test_future_dated_records_are_ignored(mini):
+    repo, scoped = mini
+    c = "CTL-GOV-001"
+    sts = control_statuses(scoped, repo, [att(c, "2027-06-01T00:00:00Z")], NOW)
+    assert sts[c].status == "not_assessed" and sts[c].counts["future_dated"] == 1
+    assert sts[c].latest_checked_at is None
+
+
+def test_supporting_ignored_for_status(real):
+    repo, scoped = real
+    c = auto_id(scoped)
+    sup = rec(c, "supporting", resource="r1")
+    na = rec(c, "not_assessed", resource="r2")
+    st = control_statuses(scoped, repo, [sup, na], NOW)[c]
+    assert st.status == "not_assessed"
+    assert st.counts["supporting"] == 1 and st.counts["not_assessed"] == 1
+    assert st.latest_checked_at == "2026-11-28T00:00:00Z"
+    assert status_of(scoped, repo, [sup, rec(c, "pass")], c) == "pass"
+
+
+def test_status_matches_portal_logic(mini):
+    """The same cases through portal/logic.js status() and bccm.status give identical results."""
+    repo, scoped = mini
+    cases = []
+    for automation, cid in (("manual", "CTL-GOV-001"), ("partial", "CTL-GOV-002")):
+        for scan in (None, "pass", "fail", "error"):
+            for att_date in (None, "2026-11-28", "2026-10-01", "2026-04-01", "2025-11-01"):
+                cases.append((automation, cid, scan, att_date))
+    freq = {s.control.id: s.control.frequency for s in scoped.current}
+    js = """
+const P = require(process.argv[1]);
+const cases = JSON.parse(process.argv[2]);
+const now = new Date(process.argv[3]);
+console.log(JSON.stringify(cases.map(([auto, freq, scan, a]) =>
+  P.status({automation: auto, frequency: freq}, scan ? {result: scan} : null,
+           a ? [{attested_on: a}] : [], now))));
+"""
+    payload = [(a, freq[c], s, d) for a, c, s, d in cases]
+    out = subprocess.run(["node", "-e", js, str(REAL / "portal" / "logic.js"), json.dumps(payload),
+                          NOW.isoformat()], capture_output=True, text=True, check=True)
+    expected = json.loads(out.stdout)
+    got = []
+    for _, cid, scan, d in cases:
+        recs = []
+        if scan:
+            recs.append(rec(cid, scan))
+        if d:
+            recs.append(att(cid, d + "T12:00:00Z"))
+        got.append(status_of(scoped, repo, recs, cid))
+    assert got == expected

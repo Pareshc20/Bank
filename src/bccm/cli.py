@@ -158,16 +158,68 @@ def _scoped(ctx: click.Context, profile: Path):
         ctx.exit(1)
 
 
+def _reject_redacted(ctx: click.Context, redacted: bool) -> None:
+    if redacted:
+        click.echo("ERROR redaction not available")
+        ctx.exit(1)
+
+
+def _statuses(scoped, repo, store_spec: str | None):
+    from datetime import datetime, timezone
+
+    from .evidence.store import open_store
+    from .status import control_statuses
+
+    if store_spec is None:
+        return None
+    return control_statuses(scoped, repo, open_store(store_spec).iter_records(), datetime.now(timezone.utc))
+
+
 @main.command()
 @click.argument("profile", type=click.Path(exists=True, dir_okay=False, path_type=Path))
 @click.option("-o", "--output", "out", required=True, type=click.Path(dir_okay=False, path_type=Path))
+@click.option("--store", "store_spec", default=None, help="Evidence store: a directory or s3://bucket/prefix.")
+@click.option("--redacted", is_flag=True, help="Redact account and resource identifiers.")
 @click.pass_context
-def workbook(ctx: click.Context, profile: Path, out: Path) -> None:
+def workbook(ctx: click.Context, profile: Path, out: Path, store_spec: str | None, redacted: bool) -> None:
     """Write the audit workbook for PROFILE."""
     from .outputs import write_workbook
 
+    _reject_redacted(ctx, redacted)
     repo, scoped = _scoped(ctx, profile)
-    write_workbook(scoped, repo, out)
+    write_workbook(scoped, repo, out, statuses=_statuses(scoped, repo, store_spec))
+    click.echo(f"wrote {out}")
+
+
+@main.command("gap-report")
+@click.argument("profile", type=click.Path(exists=True, dir_okay=False, path_type=Path))
+@click.option("--store", "store_spec", required=True, help="Evidence store: a directory or s3://bucket/prefix.")
+@click.option("-o", "--output", "out", required=True, type=click.Path(dir_okay=False, path_type=Path))
+@click.option("--redacted", is_flag=True, help="Redact account and resource identifiers.")
+@click.pass_context
+def gap_report_cmd(ctx: click.Context, profile: Path, store_spec: str, out: Path, redacted: bool) -> None:
+    """Write the gap report for PROFILE from the evidence store."""
+    from .outputs import write_gap_report
+
+    _reject_redacted(ctx, redacted)
+    repo, scoped = _scoped(ctx, profile)
+    write_gap_report(scoped, repo, _statuses(scoped, repo, store_spec), out)
+    click.echo(f"wrote {out}")
+
+
+@main.command("evidence-index")
+@click.argument("profile", type=click.Path(exists=True, dir_okay=False, path_type=Path))
+@click.option("--store", "store_spec", required=True, help="Evidence store: a directory or s3://bucket/prefix.")
+@click.option("-o", "--output", "out", required=True, type=click.Path(dir_okay=False, path_type=Path))
+@click.option("--redacted", is_flag=True, help="Redact account and resource identifiers.")
+@click.pass_context
+def evidence_index_cmd(ctx: click.Context, profile: Path, store_spec: str, out: Path, redacted: bool) -> None:
+    """Write the evidence-pack index for PROFILE from the evidence store."""
+    from .outputs import write_evidence_index
+
+    _reject_redacted(ctx, redacted)
+    repo, scoped = _scoped(ctx, profile)
+    write_evidence_index(scoped, repo, _statuses(scoped, repo, store_spec), out)
     click.echo(f"wrote {out}")
 
 

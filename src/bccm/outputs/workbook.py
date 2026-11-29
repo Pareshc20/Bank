@@ -7,7 +7,7 @@ from openpyxl.styles import Font, PatternFill
 
 from ..model import Repo
 from ..resolver import ScopedControl, ScopedControlSet
-from .common import regulation_for, split_text
+from .common import NO_CERTIFY, newest_run, regulation_for, split_text
 
 YELLOW = PatternFill(start_color="FFFF00", end_color="FFFF00", fill_type="solid")
 CONTROL_COLS = [
@@ -24,7 +24,7 @@ def _header(ws, cols):
     ws.freeze_panes = "A2"
 
 
-def _control_sheet(ws, items: tuple[ScopedControl, ...], upcoming: bool) -> None:
+def _control_sheet(ws, items: tuple[ScopedControl, ...], upcoming: bool, statuses=None) -> None:
     cols = CONTROL_COLS + (["Effective from"] if upcoming else [])
     _header(ws, cols)
     vcol = cols.index("Clause verification") + 1
@@ -36,7 +36,9 @@ def _control_sheet(ws, items: tuple[ScopedControl, ...], upcoming: bool) -> None
             ", ".join(c.responsibility.csp),
             ", ".join(cl.id for cl in s.clauses),
             "UNVERIFIED" if s.has_unverified else "VERIFIED",
-            "; ".join(c.evidence_required), "not_assessed", "", "",
+            "; ".join(c.evidence_required),
+            statuses[c.id].status if statuses else "not_assessed", "",
+            newest_run(statuses[c.id]) if statuses else "",
         ]
         if upcoming:
             row.append(s.effective_from or "")
@@ -49,11 +51,8 @@ def _control_sheet(ws, items: tuple[ScopedControl, ...], upcoming: bool) -> None
         )
 
 
-def write_workbook(scoped: ScopedControlSet, repo: Repo, out: Path) -> None:
+def write_cover(cover, scoped: ScopedControlSet) -> None:
     p = scoped.profile
-    wb = Workbook()
-    cover = wb.active
-    cover.title = "Cover"
     unverified = sum(1 for s in scoped.current + scoped.upcoming if s.has_unverified)
     for k, v in [
         ("Bank name", p.bank_name),
@@ -70,12 +69,19 @@ def write_workbook(scoped: ScopedControlSet, repo: Repo, out: Path) -> None:
     ]:
         cover.append([k, v])
     cover.append([])
-    cover.append(["This workbook maps regulatory requirements to controls. It does not certify compliance."])
+    cover.append([f"This workbook maps regulatory requirements to controls. {NO_CERTIFY}"])
     cover.column_dimensions["A"].width = 36
     cover.column_dimensions["B"].width = 40
 
-    _control_sheet(wb.create_sheet("Controls"), scoped.current, False)
-    _control_sheet(wb.create_sheet("Upcoming"), scoped.upcoming, True)
+
+def write_workbook(scoped: ScopedControlSet, repo: Repo, out: Path, statuses=None, redactor=None) -> None:
+    wb = Workbook()
+    cover = wb.active
+    cover.title = "Cover"
+    write_cover(cover, scoped)
+
+    _control_sheet(wb.create_sheet("Controls"), scoped.current, False, statuses)
+    _control_sheet(wb.create_sheet("Upcoming"), scoped.upcoming, True, statuses)
 
     ws = wb.create_sheet("Clauses")
     _header(ws, ["Clause ID", "Source", "Title", "Section ref", "Effective from",
