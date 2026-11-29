@@ -12,7 +12,8 @@ _ARN = re.compile(r"arn:aws[\w-]*:[^\s,;\"'<>)\]]*")
 _S3 = re.compile(r"s3://[^\s,;\"'<>)\]]*")
 _RAW_PATH = re.compile(r"[^\s,;\"'<>]*raw/[0-9a-fA-F]{8,}[^\s,;\"'<>]*")
 _RES = re.compile(r"\b(?:i|vol|snap|sg|subnet|vpc|eni|ami|rtb|igw|nat|db|cluster|fs|key)-[0-9a-f]{8,17}\b")
-_ACCT = re.compile(r"\b\d{12}\b")
+_ACCT = re.compile(r"(?<![0-9])[0-9]{12}(?![0-9])")
+_SHA256 = re.compile(r"[0-9a-f]{64}")
 _DROP = ("raw_artefact_uri", "config_snapshot_uri")
 
 
@@ -27,6 +28,8 @@ class Redactor:
     def text(self, s: str | None) -> str | None:
         if s is None:
             return None
+        if _SHA256.fullmatch(s):
+            return s  # a whole-value fingerprint, not an identifier
         for pat in (_ARN, _S3, _RAW_PATH, _RES):
             s = pat.sub(lambda m: self.token(m.group(0), "resource"), s)
         return _ACCT.sub(lambda m: self.token(m.group(0), "account"), s)

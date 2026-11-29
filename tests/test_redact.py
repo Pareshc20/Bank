@@ -22,7 +22,7 @@ MINI = Path(__file__).parent / "fixtures" / "mini_repo"
 PORTAL = Path(__file__).parent.parent / "portal" / "logic.js"
 KEY = "ab" * 32
 FORBIDDEN = [re.compile(p) for p in (
-    r"\b\d{12}\b", r"arn:aws[\w-]*:", r"s3://",
+    r"(?<![0-9])[0-9]{12}(?![0-9])", r"arn:aws[\w-]*:", r"s3://",
     r"\b(i|vol|snap|sg|subnet|vpc|eni|ami|rtb|igw|nat|db|cluster|fs|key)-[0-9a-f]{8,17}\b",
     r"/raw/", r"raw/[0-9a-f]{64}")]
 ARN = "arn:aws:ec2:ap-south-1:111122223333:volume/vol-0123456789abcdef0"
@@ -154,3 +154,20 @@ def test_redacted_without_key_exits_1(seeded, monkeypatch):
         res = run.invoke(main, base + args + ["-o", str(tmp / "x"), "--redacted"])
         assert res.exit_code == 1 and "BCCM_REDACTION_KEY not set or shorter than 32 bytes" in res.output
     assert not list(tmp.glob("x*"))
+
+
+@pytest.mark.parametrize("s", ["acct_123456789012", "123456789012abc", "\u00e9123456789012",
+                               "arn%3Aaws%3Aiam%3A%3A123456789012%3Arole"])
+def test_joined_account_ids_are_masked(s):
+    out = Redactor(b"k" * 32).text(s)
+    assert "123456789012" not in out and "acct-" in out
+
+
+def test_hashes_run_ids_and_timestamps_unchanged():
+    r = Redactor(b"k" * 32)
+    h = "ab" + "123456789012" + "c" * 50
+    assert len(h) == 64 and r.text(h) == h
+    assert r.text("20261128T000000Z") == "20261128T000000Z"
+    assert r.text("2026-11-28T00:00:00Z") == "2026-11-28T00:00:00Z"
+    d = r.record(rec("C", "pass", raw_artefact_sha256=h))
+    assert d["raw_artefact_sha256"] == h
