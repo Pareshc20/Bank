@@ -1,0 +1,51 @@
+# CTL-DL-001: production data stays in India. Each policy finds violations (zero resources = pass).
+# Run in non-India regions (mapping regions: non-india): any resource there is a violation.
+# The S3 policy runs once (mapping policy_regions: global) and checks each bucket's location.
+policies:
+- name: ctl-dl-001-ec2-outside-india
+  resource: aws.ec2
+  description: Any ec2 resource in a region outside India.
+- name: ctl-dl-001-ebs-outside-india
+  resource: aws.ebs
+  description: Any ebs resource in a region outside India.
+- name: ctl-dl-001-rds-outside-india
+  resource: aws.rds
+  description: Any rds resource in a region outside India.
+- name: ctl-dl-001-rds-cluster-outside-india
+  resource: aws.rds-cluster
+  description: Any rds-cluster resource in a region outside India.
+- name: ctl-dl-001-dynamodb-table-outside-india
+  resource: aws.dynamodb-table
+  description: Any dynamodb-table resource in a region outside India.
+- name: ctl-dl-001-lambda-outside-india
+  resource: aws.lambda
+  description: Any lambda resource in a region outside India.
+- name: ctl-dl-001-efs-outside-india
+  resource: aws.efs
+  description: Any efs resource in a region outside India.
+- name: ctl-dl-001-sqs-outside-india
+  resource: aws.sqs
+  description: Any sqs resource in a region outside India.
+- name: ctl-dl-001-sns-outside-india
+  resource: aws.sns
+  description: Any sns resource in a region outside India.
+- name: ctl-dl-001-kinesis-outside-india
+  resource: aws.kinesis
+  description: Any kinesis resource in a region outside India.
+- name: ctl-dl-001-redshift-outside-india
+  resource: aws.redshift
+  description: Any redshift resource in a region outside India.
+- name: ctl-dl-001-secrets-manager-outside-india
+  resource: aws.secrets-manager
+  description: Any secrets-manager resource in a region outside India.
+- name: ctl-dl-001-ecr-outside-india
+  resource: aws.ecr
+  description: Any ecr resource in a region outside India.
+- name: ctl-dl-001-s3-outside-india
+  resource: aws.s3
+  description: S3 bucket whose location is not an Indian region (ap-south-1, ap-south-2).
+  filters:
+  - type: value
+    key: Location.LocationConstraint
+    op: not-in
+    value: [ap-south-1, ap-south-2]

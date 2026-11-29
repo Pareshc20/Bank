@@ -2,6 +2,7 @@ import shutil
 from pathlib import Path
 
 import pytest
+import yaml
 
 from bccm.loader import SchemaError, load_repo
 from bccm.validate import validate_repo
@@ -18,9 +19,11 @@ def _repo(tmp_path, mapping_yaml=None, policies=None, name="m.yaml"):
         d.mkdir(parents=True)
         (d / name).write_text(mapping_yaml)
     if policies is not None:
+        # policy file is named after the control: rule 2 checks a mapping against its control's file
         d = dst / "checks" / "custodian" / "aws"
         d.mkdir(parents=True)
-        (d / "p.yml").write_text(policies)
+        cid = yaml.safe_load(mapping_yaml)["control_id"]
+        (d / f"{cid.lower()}.yml").write_text(policies)
     return dst
 
 
@@ -43,10 +46,12 @@ def test_missing_mappings_dir_is_empty():
 
 def test_mapping_loads_with_policy_regions(tmp_path):
     cid = _partial().id
-    root = _repo(tmp_path, f"control_id: {cid}\ncloud: aws\ncoverage: partial\ncustodian_policies: [a, b]\n"
-                           "regions: non-india\npolicy_regions: {b: global}\n", "policies:\n- name: a\n- name: b\n")
+    a, b = f"{cid.lower()}-a", f"{cid.lower()}-b"
+    root = _repo(tmp_path, f"control_id: {cid}\ncloud: aws\ncoverage: partial\ncustodian_policies: [{a}, {b}]\n"
+                           f"regions: non-india\npolicy_regions: {{{b}: global}}\n",
+                 f"policies:\n- name: {a}\n  resource: aws.ec2\n- name: {b}\n  resource: aws.s3\n")
     m = load_repo(root).mappings[(cid, "aws")]
-    assert m.regions_for_policy("a") == "non-india" and m.regions_for_policy("b") == "global"
+    assert m.regions_for_policy(a) == "non-india" and m.regions_for_policy(b) == "global"
     assert _errors(root) == []
 
 
@@ -65,8 +70,26 @@ def test_unknown_control_reported(tmp_path):
 def test_unknown_policy_reported_when_checks_dir_exists(tmp_path):
     cid = _partial().id
     root = _repo(tmp_path, f"control_id: {cid}\ncloud: aws\ncoverage: partial\ncustodian_policies: [nope]\n",
-                 "policies:\n- name: other\n")
+                 f"policies:\n- name: {cid.lower()}-other\n  resource: aws.ec2\n")
     assert any("unknown custodian policy nope" in m for m in _errors(root))
+
+
+def test_policy_names_not_checked_until_control_policy_file_exists(tmp_path):
+    cid = _partial().id
+    root = _repo(tmp_path, f"control_id: {cid}\ncloud: aws\ncoverage: partial\ncustodian_policies: [nope]\n")
+    d = root / "checks" / "custodian" / "aws"
+    d.mkdir(parents=True)
+    (d / "ctl-gov-001.yml").write_text("policies:\n- name: ctl-gov-001-x\n  resource: aws.ec2\n")
+    assert _errors(root) == []
+
+
+def test_policy_must_be_in_its_own_control_file(tmp_path):
+    cid = _partial().id
+    root = _repo(tmp_path, f"control_id: {cid}\ncloud: aws\ncoverage: partial\ncustodian_policies: [ctl-gov-001-x]\n",
+                 f"policies:\n- name: {cid.lower()}-y\n  resource: aws.ec2\n")
+    (root / "checks" / "custodian" / "aws" / "ctl-gov-001.yml").write_text(
+        "policies:\n- name: ctl-gov-001-x\n  resource: aws.ec2\n")
+    assert any("unknown custodian policy ctl-gov-001-x" in m for m in _errors(root))
 
 
 def test_policy_names_not_checked_without_checks_dir(tmp_path):

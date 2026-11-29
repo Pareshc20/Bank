@@ -1,0 +1,34 @@
+# CTL-NET-001: no unintended public exposure. Each policy finds violations (zero resources = pass).
+policies:
+- name: ctl-net-001-sg-open-ingress
+  resource: aws.security-group
+  description: Security group allowing ingress from 0.0.0.0/0 or ::/0 on any port other than 80 and 443.
+  filters:
+  - or:
+    - type: ingress
+      Cidr:
+        value: 0.0.0.0/0
+      OnlyPorts: [80, 443]
+    - type: ingress
+      CidrV6:
+        value: "::/0"
+      OnlyPorts: [80, 443]
+- name: ctl-net-001-s3-public
+  resource: aws.s3
+  description: S3 bucket whose public access block is not fully on, or which has public ACL grants.
+  filters:
+  - or:
+    - type: check-public-block
+    - type: global-grants
+      allow_website: false
+- name: ctl-net-001-rds-public
+  resource: aws.rds
+  description: RDS DB instance that is publicly accessible.
+  filters:
+  - PubliclyAccessible: true
+- name: ctl-net-001-ebs-snapshot-public
+  resource: aws.ebs-snapshot
+  description: EBS snapshot whose create-volume permission is granted to everyone.
+  filters:
+  - type: cross-account
+    everyone_only: true

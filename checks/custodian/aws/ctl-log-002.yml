@@ -1,0 +1,12 @@
+# CTL-LOG-002: log retention of at least 180 days. Each policy finds violations (zero resources = pass).
+# The CloudTrail bucket check (bucket in India, retention >= 180 days) is a collector, not a policy.
+policies:
+- name: ctl-log-002-log-group-retention-short
+  resource: aws.log-group
+  description: CloudWatch Logs group with a retention period set to fewer than 180 days.
+  filters:
+  - retentionInDays: present
+  - type: value
+    key: retentionInDays
+    op: lt
+    value: 180

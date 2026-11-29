@@ -1,0 +1,7 @@
+# CTL-NET-002: workloads run in dedicated VPCs. Each policy finds violations (zero resources = pass).
+policies:
+- name: ctl-net-002-ec2-in-default-vpc
+  resource: aws.ec2
+  description: EC2 instance running in the region's default VPC.
+  filters:
+  - type: default-vpc

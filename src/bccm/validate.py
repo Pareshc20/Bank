@@ -101,28 +101,66 @@ def validate_repo(repo: Repo) -> list[Finding]:
                 continue
             _check_control(merged, ov.path, clauses, out, f"overlay {ov.id} modify: ")
     _check_mappings(repo, by_id, out)
+    _check_policies(repo, out)
     return out
 
 
-def _policy_names(repo: Repo, cloud: str) -> set[str] | None:
-    """Custodian policy names for a cloud, or None when checks/custodian/<cloud>/ does not exist."""
-    d = repo.root / "checks" / "custodian" / cloud
-    if not d.is_dir():
+POLICY_FILE_RE = re.compile(r"^ctl-[a-z]{2,4}-\d{3}$")
+
+
+def _load_policy_file(path) -> list | None:
+    """The `policies` list of a Custodian file, or None when it cannot be read or is malformed."""
+    try:
+        data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    except (yaml.YAMLError, OSError, UnicodeDecodeError):
         return None
-    names: set[str] = set()
-    for p in sorted(d.glob("*.yml")):
-        try:
-            data = yaml.safe_load(p.read_text(encoding="utf-8")) or {}
-        except (yaml.YAMLError, OSError, UnicodeDecodeError):
+    if not isinstance(data, dict) or not isinstance(data.get("policies", []), list):
+        return None
+    return data.get("policies", [])
+
+
+def _policy_names_for_control(repo: Repo, cloud: str, control_id: str) -> set[str] | None:
+    """Policy names in checks/custodian/<cloud>/<control-id-lower>.yml, or None when that file does not exist."""
+    p = repo.root / "checks" / "custodian" / cloud / f"{control_id.lower()}.yml"
+    if not p.is_file():
+        return None
+    return {pol["name"] for pol in _load_policy_file(p) or []
+            if isinstance(pol, dict) and isinstance(pol.get("name"), str)}
+
+
+def _check_policies(repo: Repo, out: list[Finding]) -> None:
+    """Rule 8: every policy under checks/custodian/ is read-only and named after its file's control."""
+    root = repo.root / "checks" / "custodian"
+    if not root.is_dir():
+        return
+    for path in sorted(p for p in root.rglob("*") if p.suffix in (".yml", ".yaml") and p.is_file()):
+        def err(subject: str, msg: str, path=path) -> None:
+            out.append(Finding("error", str(path), subject, msg))
+
+        stem = path.stem
+        if not POLICY_FILE_RE.match(stem) or path.suffix != ".yml":
+            err(stem, "policy file name must be a lower-case control ID with .yml (e.g. ctl-dl-001.yml)")
             continue
-        for pol in data.get("policies", []) if isinstance(data, dict) else []:
-            if isinstance(pol, dict) and isinstance(pol.get("name"), str):
-                names.add(pol["name"])
-    return names
+        policies = _load_policy_file(path)
+        if policies is None:
+            err(stem, "policy file cannot be parsed as YAML with a 'policies' list")
+            continue
+        for i, pol in enumerate(policies):
+            name = pol.get("name") if isinstance(pol, dict) else None
+            if not isinstance(name, str):
+                err(f"{stem}[{i}]", "policy has no name")
+                continue
+            if not name.startswith(stem + "-"):
+                err(name, f"policy name must start with its file's control ID {stem}-")
+            if "actions" in pol:
+                err(name, "policy must not have actions (checks are read-only)")
+            if "mode" in pol:
+                mode = pol["mode"]
+                if not (isinstance(mode, dict) and mode.get("type") == "pull"):
+                    err(name, "policy mode must be absent or type pull")
 
 
 def _check_mappings(repo: Repo, by_id: dict, out: list[Finding]) -> None:
-    known: dict[str, set[str] | None] = {}
     for (cid, cloud), m in repo.mappings.items():
         def err(msg: str, m=m) -> None:
             out.append(Finding("error", m.path, m.control_id, msg))
@@ -130,11 +168,11 @@ def _check_mappings(repo: Repo, by_id: dict, out: list[Finding]) -> None:
         ctl = by_id.get(cid)
         if ctl is None:
             err(f"mapping references unknown control {cid}")
-        if cloud not in known:
-            known[cloud] = _policy_names(repo, cloud)
-        if known[cloud] is not None:
+        # rule 2: once the control's policy file exists, every mapped policy must be defined in it
+        known = _policy_names_for_control(repo, cloud, cid)
+        if known is not None:
             for name in m.custodian_policies:
-                if name not in known[cloud]:
+                if name not in known:
                     err(f"unknown custodian policy {name}")
         if cloud == "aws":
             for name in m.collectors:

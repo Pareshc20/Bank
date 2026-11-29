@@ -1,0 +1,12 @@
+# CTL-DL-003: backups and snapshots stay in India. Each policy finds violations (zero resources = pass).
+# Run in non-India regions (mapping regions: non-india): any backup vault or snapshot there is a violation.
+policies:
+- name: ctl-dl-003-backup-vault-outside-india
+  resource: aws.backup-vault
+  description: AWS Backup vault in a region outside India.
+- name: ctl-dl-003-ebs-snapshot-outside-india
+  resource: aws.ebs-snapshot
+  description: EBS snapshot owned by the account in a region outside India.
+- name: ctl-dl-003-rds-snapshot-outside-india
+  resource: aws.rds-snapshot
+  description: RDS DB snapshot in a region outside India.

@@ -1,0 +1,13 @@
+# CTL-LOG-001: account-wide audit logging. Each policy finds violations (zero resources = pass).
+policies:
+- name: ctl-log-001-no-multiregion-trail
+  resource: aws.account
+  description: >-
+    Account has no logging multi-region CloudTrail trail that includes global service events
+    and has log-file validation enabled.
+  filters:
+  - type: check-cloudtrail
+    multi-region: true
+    global-events: true
+    file-digest: true
+    running: true

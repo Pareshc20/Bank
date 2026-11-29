@@ -1,0 +1,9 @@
+# CTL-NET-003: internet-facing entry points are WAF-protected. Each policy finds violations (zero resources = pass).
+policies:
+- name: ctl-net-003-alb-internet-facing-no-waf
+  resource: aws.app-elb
+  description: Internet-facing application load balancer with no AWS WAF (v2) web ACL associated.
+  filters:
+  - Scheme: internet-facing
+  - type: wafv2-enabled
+    state: false

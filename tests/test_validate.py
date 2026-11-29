@@ -297,3 +297,58 @@ def test_overlay_modify_with_yaml_names_is_clean(tmp_path):
                       "responsibility: {bank: [R], itsp: [A], csp: []}, effective_from: 2027-01-01, "
                       "clauses: [RBI-OUT-01, RBI-OUT-02]}")
     assert _findings(root) == []
+
+
+# --- rule 8: custodian policies are read-only and named after their control ---
+
+def _policy_file(root, text, name="ctl-gov-001.yml", cloud="aws"):
+    d = root / "checks" / "custodian" / cloud
+    d.mkdir(parents=True, exist_ok=True)
+    p = d / name
+    p.write_text(text)
+    return p
+
+
+def test_read_only_pull_policies_are_clean(tmp_path):
+    root = _copy(tmp_path)
+    _policy_file(root, "policies:\n- name: ctl-gov-001-a\n  resource: aws.ec2\n"
+                       "- name: ctl-gov-001-b\n  resource: aws.s3\n  mode: {type: pull}\n")
+    assert _findings(root) == []
+
+
+@pytest.mark.parametrize("extra,needle", [
+    ("  actions: [delete]\n", "actions"),
+    ("  actions: []\n", "actions"),
+    ("  mode: {type: periodic, schedule: 'rate(1 day)'}\n", "mode"),
+    ("  mode: {}\n", "mode"),
+])
+def test_policy_with_actions_or_non_pull_mode_rejected(tmp_path, extra, needle):
+    root = _copy(tmp_path)
+    p = _policy_file(root, "policies:\n- name: ctl-gov-001-a\n  resource: aws.ec2\n" + extra)
+    errs = _errors(root)
+    assert len(errs) == 1
+    assert errs[0].path == str(p) and errs[0].subject_id == "ctl-gov-001-a"
+    assert needle in errs[0].message
+
+
+def test_policy_name_must_start_with_file_control_id(tmp_path):
+    root = _copy(tmp_path)
+    _policy_file(root, "policies:\n- name: ctl-gov-002-a\n  resource: aws.ec2\n"
+                       "- name: ctl-gov-0011\n  resource: aws.ec2\n")
+    errs = _errors(root)
+    assert sorted(f.subject_id for f in errs) == ["ctl-gov-0011", "ctl-gov-002-a"]
+    assert all("ctl-gov-001" in f.message for f in errs)
+
+
+def test_policy_file_name_must_be_control_id(tmp_path):
+    root = _copy(tmp_path)
+    p = _policy_file(root, "policies:\n- name: misc-a\n  resource: aws.ec2\n", name="misc.yml", cloud="azure")
+    errs = _errors(root)
+    assert len(errs) == 1 and errs[0].path == str(p) and "control ID" in errs[0].message
+
+
+def test_unreadable_policy_file_rejected(tmp_path):
+    root = _copy(tmp_path)
+    p = _policy_file(root, "policies: [unclosed\n")
+    errs = _errors(root)
+    assert len(errs) == 1 and errs[0].path == str(p)
