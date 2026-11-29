@@ -21,6 +21,9 @@ class ControlStatus:
     counts: dict[str, int]
     latest_checked_at: str | None
     records: tuple[EvidenceRecord, ...]
+    # For status "stale": "automated" when the newest automated result aged out of the window,
+    # "attestation" when only the attestation is stale. None otherwise.
+    stale_reason: str | None = None
 
 
 def parse_ts(ts: str) -> datetime:
@@ -63,6 +66,11 @@ def failing_count(cs: ControlStatus) -> int:
 
 
 def _status(automation: str, frequency: str, recs: list[EvidenceRecord], now: datetime) -> str:
+    return _status_and_reason(automation, frequency, recs, now)[0]
+
+
+def _status_and_reason(automation: str, frequency: str, recs: list[EvidenceRecord],
+                       now: datetime) -> tuple[str, str | None]:
     window = WINDOW_DAYS.get(frequency)
     atts = [r for r in recs if r.result == "manual_attested"]
     fresh = any(window is None or age_days(r.checked_at, now) <= window for r in atts)
@@ -74,25 +82,27 @@ def _status(automation: str, frequency: str, recs: list[EvidenceRecord], now: da
                   and (now.date() - newest.date()).days > window)
     if automation == "automatable":
         if auto_stale:
-            return "stale"
+            return "stale", "automated"
         for s in ("fail", "error", "pass"):
             if s in results:
-                return s
-        return "not_assessed"
+                return s, None
+        return "not_assessed", None
     if automation == "manual":
-        return "attested" if fresh else "stale" if stale else "not_assessed"
+        if fresh:
+            return "attested", None
+        return ("stale", "attestation") if stale else ("not_assessed", None)
     if auto_stale:
-        return "stale"
+        return "stale", "automated"
     if "fail" in results:
-        return "fail"
+        return "fail", None
     if "error" in results:
-        return "error"
+        return "error", None
     has_pass = "pass" in results
     if has_pass and fresh:
-        return "pass"
+        return "pass", None
     if has_pass or fresh:
-        return "incomplete"
-    return "stale" if stale else "not_assessed"
+        return "incomplete", None
+    return ("stale", "attestation") if stale else ("not_assessed", None)
 
 
 def control_statuses(scoped: ScopedControlSet, repo: Repo, records: Iterable[EvidenceRecord],
@@ -115,9 +125,11 @@ def control_statuses(scoped: ScopedControlSet, repo: Repo, records: Iterable[Evi
         for r in recs:
             counts[r.result] = counts.get(r.result, 0) + 1
         counts["future_dated"] = future[cid]
+        status, stale_reason = _status_and_reason(c.automation, c.frequency, recs, now)
         out[cid] = ControlStatus(
             control_id=cid,
-            status=_status(c.automation, c.frequency, recs, now),
+            status=status,
+            stale_reason=stale_reason,
             counts=counts,
             latest_checked_at=max((r.checked_at for r in recs), key=parse_ts, default=None),
             records=tuple(recs),

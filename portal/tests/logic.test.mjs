@@ -126,6 +126,23 @@ test("suffixed run ids (YYYYMMDDTHHMMSSZ-<8 hex>) parse and keep time order", ()
   assert.equal(mixed.byControl["CTL-A-001"].result, "pass");
 });
 
+test("stale next action: re-run collection when the automated result aged out", () => {
+  const now = new Date("2026-11-29T00:00:00Z");
+  const auto = ctl();
+  const part = ctl({ automation: "partial", frequency: "monthly" });
+  const man = ctl({ automation: "manual", frequency: "annual" });
+  const oldScan = { result: "pass", latest: "2026-11-01T00:00:00Z" };
+  assert.equal(P.automatedStale(auto, oldScan, now), true);
+  assert.equal(P.automatedStale(auto, { result: "pass", latest: "2026-11-28T00:00:00Z" }, now), false);
+  const row = (c, scan, items) => ({ ...c, status: P.status(c, scan, items, now), staleAuto: P.automatedStale(c, scan, now) });
+  const a = row(auto, oldScan, []);
+  assert.equal(a.status, "stale"); assert.equal(P.nextAction(a), "Re-run collection");
+  const p = row(part, { result: "pass", latest: "2026-10-01T00:00:00Z" }, [{ attested_on: "2026-11-20" }]);
+  assert.equal(p.status, "stale"); assert.equal(P.nextAction(p), "Re-run collection");
+  const m = row(man, undefined, [{ attested_on: "2020-01-01" }]);
+  assert.equal(m.status, "stale"); assert.equal(P.nextAction(m), "Refresh attestation");
+});
+
 const NOW = new Date("2026-11-29T00:00:00Z");
 test("partial needs scan pass and fresh attestation", () => {
   const c = ctl({ automation: "partial", frequency: "monthly" });

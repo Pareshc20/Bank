@@ -177,3 +177,25 @@ def test_gap_report_orders_all_statuses_and_next_actions(real, tmp_path):
     rest = body[4:]
     assert rest and all(r[3] == "not_assessed" and r[8] == "Collect evidence" for r in rest)
     assert pass_c not in [r[0] for r in body]
+
+
+def test_next_action_for_stale_depends_on_what_aged_out(real, tmp_path):
+    repo, scoped = real
+    pick = lambda a, f: sorted(x.control.id for x in scoped.current  # noqa: E731
+                               if x.control.automation == a and x.control.frequency == f)
+    auto_c = pick("automatable", "daily")[0]
+    part_c = pick("partial", "monthly")[0]
+    man_c = pick("manual", "annual")[0]
+    recs = [rec(auto_c, "pass", at="2026-11-01T00:00:00Z"),
+            rec(part_c, "pass", at="2026-10-01T00:00:00Z"), att(part_c, "2026-11-20T00:00:00Z"),
+            att(man_c, "2020-01-01T00:00:00Z")]
+    sts = control_statuses(scoped, repo, recs, NOW)
+    assert {c: sts[c].status for c in (auto_c, part_c, man_c)} == dict.fromkeys((auto_c, part_c, man_c), "stale")
+    assert (sts[auto_c].stale_reason, sts[part_c].stale_reason, sts[man_c].stale_reason) == \
+        ("automated", "automated", "attestation")
+    out = tmp_path / "gap.xlsx"
+    write_gap_report(scoped, repo, sts, out)
+    action = {r[0]: r[8] for r in rows(out, "Gaps")[1:]}
+    assert action[auto_c] == "Re-run collection"
+    assert action[part_c] == "Re-run collection"
+    assert action[man_c] == "Refresh attestation"

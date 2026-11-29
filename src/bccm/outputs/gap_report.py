@@ -20,8 +20,16 @@ NEXT_ACTION = {
     "incomplete": "Add missing automated or manual evidence",
     "not_assessed": "Collect evidence",
 }
+RERUN_COLLECTION = "Re-run collection"
 GAP_COLS = ["Control ID", "Title", "Severity", "Status", "Clauses", "Clause verification",
             "Failing resources", "Latest checked", "Next action"]
+
+
+def next_action(st) -> str:
+    """Stale because the automated result aged out -> re-run collection; otherwise by status."""
+    if st.status == "stale" and getattr(st, "stale_reason", None) == "automated":
+        return RERUN_COLLECTION
+    return NEXT_ACTION[st.status]
 
 
 def write_gap_report(scoped: ScopedControlSet, repo: Repo, statuses, out: Path, redactor=None) -> None:
@@ -44,7 +52,7 @@ def write_gap_report(scoped: ScopedControlSet, repo: Repo, statuses, out: Path, 
         c, st = s.control, statuses[s.control.id]
         ws.append([c.id, c.title, c.severity, st.status, ", ".join(cl.id for cl in s.clauses),
                    "UNVERIFIED" if s.has_unverified else "VERIFIED", failing_count(st),
-                   ist(st.latest_checked_at), NEXT_ACTION[st.status]])
+                   ist(st.latest_checked_at), next_action(st)])
         if s.has_unverified:
             ws.cell(row=ws.max_row, column=6).fill = YELLOW
     for col, w in zip("ABCDEFGHI", (14, 44, 10, 14, 30, 18, 16, 26, 44)):

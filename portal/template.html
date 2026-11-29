@@ -507,7 +507,7 @@ function compute(){
   const ordered=[...usable].sort((a,b)=>recency(b).localeCompare(recency(a)));
   const scanFor=id=>{for(const s of ordered){if(s.byControl[id])return s.byControl[id]}return undefined};
   const row=c=>{const scan=scanFor(c.id);const items=(S.evidence[c.id]&&S.evidence[c.id].items)||[];const st=P.status(c,scan,items,now);const selfDoc=S.self[c.id];const selfAns=st==="not_assessed"&&selfDoc?selfDoc.answer:undefined;
-    return {...c,area:AREAS[c.domain],scan,items,status:st,self:selfAns||null,selfDoc,bucket:P.bucket(c,st,selfAns),failCount:scan?scan.failCount:0,clauses:c.applicable}};
+    return {...c,area:AREAS[c.domain],scan,items,status:st,staleAuto:c.automation!=="manual"&&P.automatedStale(c,scan,now),self:selfAns||null,selfDoc,bucket:P.bucket(c,st,selfAns),failCount:scan?scan.failCount:0,clauses:c.applicable}};
   const cur=sc.current.map(row), up=sc.upcoming.map(row);
   const gaps=P.rankGaps(cur.filter(r=>r.bucket));
   return {today,sc,cur,up,gaps,scans,latest:scans[0],sampleOnly:scans.length>0&&real.length===0,provisional:sc.provisional};

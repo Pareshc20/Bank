@@ -99,6 +99,12 @@
     return Math.round((today - Date.UTC(y, m - 1, d)) / 864e5);
   }
 
+  // True when the automated result is older than the control's frequency window (event: never).
+  function automatedStale(control, scan, now) {
+    const window = WINDOW_DAYS[control.frequency];
+    return !!(scan && scan.result && window !== undefined && scan.latest && ageDays(scan.latest.slice(0, 10), now) > window);
+  }
+
   function status(control, scan, attestations, now) {
     const atts = attestations || [];
     const window = WINDOW_DAYS[control.frequency];
@@ -106,7 +112,7 @@
     const stale = atts.length > 0 && !fresh;
     let s = scan && scan.result;
     // Automated results older than the control's frequency window are stale.
-    if (s && window !== undefined && scan.latest && ageDays(scan.latest.slice(0, 10), now) > window) s = "stale";
+    if (control.automation !== "manual" && automatedStale(control, scan, now)) s = "stale";
     if (control.automation === "automatable") return s || "not_assessed";
     if (control.automation === "manual") return fresh ? "attested" : stale ? "stale" : "not_assessed";
     if (s === "stale" || s === "fail" || s === "error") return s;
@@ -141,6 +147,7 @@
 
   function nextAction(row) {
     if (row.status === "not_assessed" && row.self) return "Provide evidence for self-declared answer";
+    if (row.status === "stale" && row.staleAuto) return "Re-run collection";
     return NEXT_ACTION[row.status] || "";
   }
 
@@ -174,7 +181,7 @@
     return lines.map((l) => JSON.stringify(l)).join("\n") + "\n";
   }
 
-  const api = { scope, parseScan, aggregate, status, bucket, posture, rankGaps, gapCsv, sampleScan, nextAction,
+  const api = { scope, parseScan, aggregate, status, bucket, posture, rankGaps, gapCsv, sampleScan, nextAction, automatedStale,
     REDACTION_MESSAGE, BUCKET_LABEL, SELF_LABEL };
   globalThis.Portal = api;
   if (typeof module !== "undefined") module.exports = api;
