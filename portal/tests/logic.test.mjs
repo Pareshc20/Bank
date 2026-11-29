@@ -89,6 +89,31 @@ test("error beats pass, fail beats error", () => {
   assert.equal(c.byControl["CTL-A-001"], undefined);
 });
 
+
+test("run-level latest wins per control, cloud and account", () => {
+  const ids = new Set(["CTL-A-001"]);
+  const run = (day, o) => rec({ control_id: "CTL-A-001", run_id: `202611${day}T010000Z`, checked_at: `2026-11-${day}T01:00:00Z`, ...o });
+  const transient = P.aggregate([run("25", { result: "error", policy_id: null, region: null }), run("26", { result: "pass" }), run("27", { result: "pass" }), run("28", { result: "pass" })], ids);
+  assert.equal(transient.byControl["CTL-A-001"].result, "pass");
+  const vanished = P.aggregate([run("27", { result: "pass" }), run("28", { result: "not_assessed", policy_id: "p2" })], ids);
+  assert.equal(vanished.byControl["CTL-A-001"], undefined);
+  const perAccount = P.aggregate([run("28", { result: "pass" }), run("27", { result: "fail", account: "acct-2", resource_id: "res-1" })], ids);
+  assert.equal(perAccount.byControl["CTL-A-001"].result, "fail");
+  const manual = P.aggregate([run("20", { result: "fail", resource_id: "res-1" }), run("28", { result: "manual_attested", collector: "manual" })], ids);
+  assert.equal(manual.byControl["CTL-A-001"].result, "fail");
+});
+
+test("automated results older than the frequency window are stale", () => {
+  const now = new Date("2026-11-29T00:00:00Z");
+  assert.equal(P.status(ctl(), { result: "pass", latest: "2026-11-27T23:00:00Z" }, [], now), "pass");
+  assert.equal(P.status(ctl(), { result: "pass", latest: "2026-11-26T23:00:00Z" }, [], now), "stale");
+  assert.equal(P.status(ctl(), { result: "fail", latest: "2026-11-20T00:00:00Z" }, [], now), "stale");
+  const part = ctl({ automation: "partial", frequency: "monthly" });
+  assert.equal(P.status(part, { result: "pass", latest: "2026-10-01T00:00:00Z" }, [{ attested_on: "2026-11-20" }], now), "stale");
+  const ev = ctl({ automation: "partial", frequency: "event" });
+  assert.equal(P.status(ev, { result: "pass", latest: "2019-01-01T00:00:00Z" }, [{ attested_on: "2026-11-20" }], now), "pass");
+});
+
 const NOW = new Date("2026-11-29T00:00:00Z");
 test("partial needs scan pass and fresh attestation", () => {
   const c = ctl({ automation: "partial", frequency: "monthly" });

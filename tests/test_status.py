@@ -147,10 +147,123 @@ console.log(JSON.stringify(cases.map(([auto, freq, scan, a]) =>
 
 
 @pytest.mark.parametrize("newer", ["supporting", "not_assessed"])
-def test_newer_non_check_record_does_not_replace_older_fail(real, newer):
+def test_newer_run_with_only_non_check_records_supersedes_older_fail(real, newer):
+    """R2: the newest run for (control, cloud, account) decides, even if it only has non-check records."""
     repo, scoped = real
     c = auto_id(scoped)
     old_fail = rec(c, "fail", run="20261127T000000Z", resource="r1")
-    newer_rec = rec(c, newer, run="20261129T000000Z", resource="r1")
-    assert status_of(scoped, repo, [old_fail, newer_rec], c) == "fail"
-    assert status_of(scoped, repo, [newer_rec, old_fail], c) == "fail"
+    newer_rec = rec(c, newer, run="20261129T000000Z", at="2026-11-29T00:00:00Z", resource="r1")
+    assert status_of(scoped, repo, [old_fail, newer_rec], c) == "not_assessed"
+    assert status_of(scoped, repo, [newer_rec, old_fail], c) == "not_assessed"
+
+
+def _runs(c, results_by_day):
+    out = []
+    for day, result, kw in results_by_day:
+        out.append(rec(c, result, run=f"202611{day:02d}T010000Z", at=f"2026-11-{day:02d}T01:00:00Z", **kw))
+    return out
+
+
+def test_transient_account_error_cleared_by_later_clean_runs(real):
+    repo, scoped = real
+    c = auto_id(scoped)
+    recs = _runs(c, [(25, "error", {"policy": None, "region": None}),
+                     (26, "pass", {}), (27, "pass", {}), (28, "pass", {})])
+    assert status_of(scoped, repo, recs, c) == "pass"
+
+
+def test_vanished_check_does_not_keep_old_pass(real):
+    repo, scoped = real
+    c = auto_id(scoped)
+    recs = _runs(c, [(27, "pass", {}), (28, "not_assessed", {"policy": "p2"})])
+    assert status_of(scoped, repo, recs, c) == "not_assessed"
+
+
+def test_latest_run_is_per_account(real):
+    repo, scoped = real
+    c = auto_id(scoped)
+    recs = [rec(c, "fail", run="20261128T000000Z", account="222222222222", resource="r1"),
+            rec(c, "pass", run="20261129T000000Z", at="2026-11-29T00:00:00Z")]
+    assert status_of(scoped, repo, recs, c) == "fail"
+
+
+def test_automated_result_older_than_window_is_stale(real, mini):
+    repo, scoped = real
+    c = auto_id(scoped)  # daily: 2 days
+    assert status_of(scoped, repo, [rec(c, "pass", at="2026-11-27T23:00:00Z")], c) == "pass"
+    assert status_of(scoped, repo, [rec(c, "pass", at="2026-11-26T23:00:00Z")], c) == "stale"
+    assert status_of(scoped, repo, [rec(c, "fail", at="2026-11-20T00:00:00Z", resource="r")], c) == "stale"
+    assert status_of(scoped, repo, [rec(c, "error", at="2026-11-20T00:00:00Z")], c) == "stale"
+    mrepo, mscoped = mini
+    p = "CTL-GOV-002"  # partial, monthly
+    fresh_att = att(p, "2026-11-20T00:00:00Z")
+    assert status_of(mscoped, mrepo, [rec(p, "pass", at="2026-10-01T00:00:00Z"), fresh_att], p) == "stale"
+
+
+def test_manual_records_do_not_supersede_automated_runs(mini):
+    repo, scoped = mini
+    c = "CTL-GOV-002"
+    recs = [rec(c, "fail", run="20261120T000000Z", at="2026-11-20T00:00:00Z", resource="r"),
+            att(c, "2026-11-28T00:00:00Z")]
+    assert status_of(scoped, repo, recs, c) == "fail"
+
+
+SCENARIOS = {
+    # name: (automation, frequency, [(run_day, account, result, policy), ...], [attested_on, ...])
+    "error-then-clean": ("automatable", "daily",
+                         [(25, "a1", "error", None), (26, "a1", "pass", "p1"), (27, "a1", "pass", "p1"),
+                          (28, "a1", "pass", "p1")], []),
+    "pass-then-not-assessed": ("automatable", "daily", [(27, "a1", "pass", "p1"), (28, "a1", "not_assessed", "p2")], []),
+    "pass-then-supporting": ("automatable", "daily", [(27, "a1", "pass", "p1"), (28, "a1", "supporting", "p2")], []),
+    "stale-pass": ("automatable", "daily", [(20, "a1", "pass", "p1")], []),
+    "stale-fail": ("automatable", "daily", [(20, "a1", "fail", "p1")], []),
+    "edge-window": ("automatable", "daily", [(27, "a1", "pass", "p1")], []),
+    "per-account": ("automatable", "daily", [(28, "a1", "pass", "p1"), (27, "a2", "fail", "p1")], []),
+    "same-run-error-and-pass": ("automatable", "daily", [(28, "a1", "pass", "p1"), (28, "a1", "error", "p2")], []),
+    "fail-newer-error": ("automatable", "daily", [(27, "a1", "fail", "p1"), (28, "a1", "error", None)], []),
+    "partial-stale-auto": ("partial", "monthly", [(1, "a1", "pass", "p1")], ["2026-11-20"]),
+    "partial-fresh": ("partial", "monthly", [(28, "a1", "pass", "p1")], ["2026-11-20"]),
+    "partial-event": ("partial", "event", [(1, "a1", "pass", "p1")], ["2026-11-20"]),
+    "partial-newer-na": ("partial", "monthly", [(20, "a1", "fail", "p1"), (28, "a1", "not_assessed", "p1")],
+                         ["2026-11-20"]),
+}
+
+
+def test_run_level_status_matches_portal(real, mini):
+    """R2 scenarios through portal aggregate()+status() and bccm.status give identical results."""
+    cids = {("automatable", "daily"): ("real", auto_id(real[1])), ("partial", "monthly"): ("mini", "CTL-GOV-002")}
+    event_partial = next((s.control.id for s in real[1].current
+                          if s.control.automation == "partial" and s.control.frequency == "event"), None)
+    assert event_partial
+    cids[("partial", "event")] = ("real", event_partial)
+    payload, got = [], []
+    for name, (automation, freq, runs, atts) in SCENARIOS.items():
+        which, cid = cids[(automation, freq)]
+        repo, scoped = real if which == "real" else mini
+        recs = []
+        for day, account, result, policy in runs:
+            d = f"2026-11-{day:02d}"
+            recs.append(rec(cid, result, run=f"{d.replace('-', '')}T010000Z", at=f"{d}T01:00:00Z",
+                            account=account, policy=policy, resource="r" if result == "fail" else None))
+        recs += [att(cid, a + "T00:00:00Z") for a in atts]
+        got.append(status_of(scoped, repo, recs, cid))
+        payload.append({"automation": automation, "frequency": freq, "cid": cid,
+                        "records": [r.to_dict() for r in recs if r.collector != "manual"],
+                        "atts": [{"attested_on": a} for a in atts]})
+    js = """
+const P = require(process.argv[1]);
+const cases = JSON.parse(process.argv[2]);
+const now = new Date(process.argv[3]);
+console.log(JSON.stringify(cases.map((c) => {
+  const agg = P.aggregate(c.records, new Set([c.cid]));
+  return P.status({automation: c.automation, frequency: c.frequency}, agg.byControl[c.cid], c.atts, now);
+})));
+"""
+    out = subprocess.run(["node", "-e", js, str(REAL / "portal" / "logic.js"), json.dumps(payload),
+                          NOW.isoformat()], capture_output=True, text=True, check=True)
+    expected = dict(zip(SCENARIOS, json.loads(out.stdout)))
+    assert dict(zip(SCENARIOS, got)) == expected
+    assert expected["error-then-clean"] == "pass"
+    assert expected["pass-then-not-assessed"] == "not_assessed"
+    assert expected["stale-pass"] == "stale"
+    assert expected["per-account"] == "fail"

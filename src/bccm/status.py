@@ -33,23 +33,29 @@ def age_days(checked_at: str, now: datetime) -> int:
     return (now.astimezone(timezone.utc).date() - parse_ts(checked_at).date()).days
 
 
-def latest_checks(records: Iterable[EvidenceRecord]) -> list[EvidenceRecord]:
-    """Records of the newest run for each check (control, cloud, account, region, policy or collector).
+def latest_runs(records: Iterable[EvidenceRecord]) -> list[EvidenceRecord]:
+    """Records of the newest automated run for each (control, cloud, account).
 
-    A newer run's result for a check replaces everything older for that check, including
-    resource-level failures, so an older fail never overrides a newer pass.
+    Run-level latest-wins: the newest run that produced any record for a (control, cloud, account),
+    including error, not_assessed or supporting records, supersedes every older automated record for
+    it. Manual attestations (collector "manual") are excluded; they keep their own staleness rules.
     """
     best: dict[tuple, tuple[str, list[EvidenceRecord]]] = {}
     for r in records:
-        if r.result not in CHECK_RESULTS:
+        if r.collector == "manual":
             continue
-        key = (r.control_id, r.cloud, r.account, r.region, r.policy_id or r.collector)
+        key = (r.control_id, r.cloud, r.account)
         cur = best.get(key)
         if cur is None or r.run_id > cur[0]:
             best[key] = (r.run_id, [r])
         elif r.run_id == cur[0]:
             cur[1].append(r)
     return [r for _, recs in best.values() for r in recs]
+
+
+def latest_checks(records: Iterable[EvidenceRecord]) -> list[EvidenceRecord]:
+    """pass/fail/error records from the newest automated run per (control, cloud, account)."""
+    return [r for r in latest_runs(records) if r.result in CHECK_RESULTS]
 
 
 def failing_count(cs: ControlStatus) -> int:
@@ -61,14 +67,22 @@ def _status(automation: str, frequency: str, recs: list[EvidenceRecord], now: da
     atts = [r for r in recs if r.result == "manual_attested"]
     fresh = any(window is None or age_days(r.checked_at, now) <= window for r in atts)
     stale = bool(atts) and not fresh
-    results = {r.result for r in latest_checks(recs)}
+    checks = latest_checks(recs)
+    results = {r.result for r in checks}
+    newest = max((parse_ts(r.checked_at) for r in checks), default=None)
+    auto_stale = (newest is not None and window is not None
+                  and (now.date() - newest.date()).days > window)
     if automation == "automatable":
+        if auto_stale:
+            return "stale"
         for s in ("fail", "error", "pass"):
             if s in results:
                 return s
         return "not_assessed"
     if automation == "manual":
         return "attested" if fresh else "stale" if stale else "not_assessed"
+    if auto_stale:
+        return "stale"
     if "fail" in results:
         return "fail"
     if "error" in results:

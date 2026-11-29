@@ -34,8 +34,8 @@ Set up the profile, then work down the steps. Use the portal's own controls (Sca
 | Step | What to do | Posture | High | Medium | Low | Passing or attested | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | 1 | Set up profile `scb-aws`; import nothing | High risk | 29 | 16 | 2 | 0/47 |  |
-| 2 | Import `01-baseline-high-risk.jsonl` | High risk | 20 | 18 | 2 | 7/47 |  |
-| 3 | Then import `02-remediation-in-progress.jsonl` | High risk | 12 | 19 | 2 | 14/47 |  |
+| 2 | Import `01-baseline-high-risk.jsonl` | High risk | 25 | 20 | 2 | 0/47 |  |
+| 3 | Then import `02-remediation-in-progress.jsonl` | High risk | 25 | 20 | 2 | 0/47 |  |
 | 4 | Then import `03-fully-remediated.jsonl` | High risk | 12 | 16 | 2 | 17/47 |  |
 | 5 | Then record every document in `evidence/fresh/` (see the register) | No open gaps | 0 | 0 | 0 | 47/47 |  |
 | 6 | Then import `04-old-file-import-last.jsonl` (results must not change) | No open gaps | 0 | 0 | 0 | 47/47 |  |

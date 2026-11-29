@@ -14,6 +14,7 @@
     incomplete: "Add missing automated or manual evidence",
     not_assessed: "Collect evidence",
   };
+  const CHECK_RESULTS = ["pass", "fail", "error"];
   const FULL_GAP = new Set(["fail", "error", "not_assessed", "stale"]);
 
   function clauseApplies(k, profile) {
@@ -62,13 +63,15 @@
     return errors.length ? { records: [], errors } : { records, errors };
   }
 
+  // Run-level latest-wins per (control, cloud, account) for automated records: the newest run that
+  // produced any record (including error, not_assessed, supporting) supersedes all older ones.
   function aggregate(records, scopedIds) {
     let ignored = 0;
     const latest = new Map();
     for (const r of records) {
-      if (!["pass", "fail", "error"].includes(r.result)) continue;
-      if (!scopedIds.has(r.control_id)) { ignored++; continue; }
-      const key = [r.control_id, r.cloud, r.account, r.region, r.policy_id || r.collector].join("|");
+      if (r.collector === "manual") continue;
+      if (!scopedIds.has(r.control_id)) { if (CHECK_RESULTS.includes(r.result)) ignored++; continue; }
+      const key = [r.control_id, r.cloud, r.account].join("|");
       const cur = latest.get(key);
       if (!cur || r.run_id > cur.run_id) latest.set(key, { run_id: r.run_id, recs: [r] });
       else if (r.run_id === cur.run_id) cur.recs.push(r);
@@ -76,6 +79,7 @@
     const byControl = {};
     for (const { recs } of latest.values()) {
       for (const r of recs) {
+        if (!CHECK_RESULTS.includes(r.result)) continue;
         const c = (byControl[r.control_id] ||= { results: new Set(), failCount: 0, latest: "" });
         c.results.add(r.result);
         if (r.result === "fail") c.failCount++;
@@ -100,10 +104,12 @@
     const window = WINDOW_DAYS[control.frequency];
     const fresh = atts.some((a) => window === undefined || ageDays(a.attested_on, now) <= window);
     const stale = atts.length > 0 && !fresh;
-    const s = scan && scan.result;
+    let s = scan && scan.result;
+    // Automated results older than the control's frequency window are stale.
+    if (s && window !== undefined && scan.latest && ageDays(scan.latest.slice(0, 10), now) > window) s = "stale";
     if (control.automation === "automatable") return s || "not_assessed";
     if (control.automation === "manual") return fresh ? "attested" : stale ? "stale" : "not_assessed";
-    if (s === "fail" || s === "error") return s;
+    if (s === "stale" || s === "fail" || s === "error") return s;
     if (s === "pass" && fresh) return "pass";
     if (s === "pass" || fresh) return "incomplete";
     return stale ? "stale" : "not_assessed";

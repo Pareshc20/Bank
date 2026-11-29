@@ -183,11 +183,15 @@ like this:
 - `pass` and `fail` come from an automated check, with the raw artefact stored and hashed.
 - `error` means the check could not run. Fix the cause (permissions, region, egress) and run again. An
   `error` is never a pass.
-- `attested` is a person's statement, not a check. `stale` means the evidence is older than its freshness
-  window. `incomplete` means some of the evidence a control needs is missing.
+- `attested` is a person's statement, not a check. `stale` means the evidence (an attestation, or the
+  newest automated result) is older than the control's freshness window (daily 2 days, monthly 31,
+  quarterly 92, annual 366). `incomplete` means some of the evidence a control needs is missing.
 - `not_assessed` means nothing has been collected for the control.
 
-The newest run for each check wins, so a later `pass` replaces an earlier `fail` and the other way round.
+For each control and account, the newest collection run that produced any record for it wins, and replaces
+everything older: a later `pass` replaces an earlier `fail` (and the other way round), a clean run clears an
+earlier `error`, and a run that no longer reports a check leaves the control `not_assessed` rather than
+keeping an old `pass`.
 The evidence index lists every item with its hash:
 
 ```sh
