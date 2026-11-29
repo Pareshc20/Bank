@@ -158,3 +158,26 @@ def test_cli_rejects_profile_without_accounts(tmp_path):
     r = CliRunner().invoke(main, ["--repo", str(ROOT), "collect", "aws", str(p), "--store", str(tmp_path / "s")])
     assert r.exit_code == 1
     assert "in_scope_accounts" in r.output
+
+
+def test_endpoint_settings_reach_custodian_but_credential_sources_do_not(local_aws, tmp_path, monkeypatch):
+    """`bccm collect aws` passes no extra_env: custodian must use the same endpoints as the native collectors."""
+    import os
+
+    import bccm.aws.collect as mod
+
+    seen = []
+    endpoint = os.environ["AWS_ENDPOINT_URL"]
+    monkeypatch.setenv("AWS_ENDPOINT_URL_SECURITYHUB", endpoint)
+    monkeypatch.setenv("AWS_CA_BUNDLE", "/etc/bank-ca.pem")
+    monkeypatch.setenv("AWS_USE_FIPS_ENDPOINT", "false")
+    monkeypatch.setenv("AWS_SHARED_CREDENTIALS_FILE", "/home/op/.aws/credentials")
+    monkeypatch.setenv("AWS_CONFIG_FILE", "/home/op/.aws/config")
+    monkeypatch.setattr(mod, "run_custodian", lambda repo, acct, en, env, *a: seen.append(env) or [])
+    collect_aws(_repo(), _profile(tmp_path, ["111111111111"]), LocalStore(tmp_path / "s"), base_session=local_aws,
+                workdir=tmp_path / "w")
+    env = seen[0]
+    assert env["AWS_ENDPOINT_URL"] == endpoint and env["AWS_ENDPOINT_URL_SECURITYHUB"] == endpoint
+    assert env["AWS_CA_BUNDLE"] == "/etc/bank-ca.pem" and env["AWS_USE_FIPS_ENDPOINT"] == "false"
+    assert "AWS_SHARED_CREDENTIALS_FILE" not in env and "AWS_CONFIG_FILE" not in env
+    assert env["AWS_ACCESS_KEY_ID"] != "testing"

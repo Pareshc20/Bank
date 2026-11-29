@@ -20,6 +20,17 @@ from .collectors import COLLECTORS
 from .custodian_runner import GLOBAL_REGION, run_custodian
 
 
+# Non-credential AWS settings the operator's shell may carry (private/VPC endpoints, a corporate CA,
+# FIPS endpoints). They reach the custodian subprocesses so custodian talks to the same endpoints as
+# the in-process native collectors; credential and profile sources are still dropped.
+TRANSPORT_SETTINGS = ("AWS_CA_BUNDLE", "AWS_USE_FIPS_ENDPOINT", "AWS_USE_DUALSTACK_ENDPOINT",
+                      "AWS_STS_REGIONAL_ENDPOINTS", "AWS_IGNORE_CONFIGURED_ENDPOINT_URLS")
+
+
+def _is_transport_setting(name: str) -> bool:
+    return name in TRANSPORT_SETTINGS or name == "AWS_ENDPOINT_URL" or name.startswith("AWS_ENDPOINT_URL_")
+
+
 def _iso(now: datetime) -> str:
     return now.strftime("%Y-%m-%dT%H:%M:%SZ")
 
@@ -67,7 +78,7 @@ def collect_aws(repo: Repo, profile: Profile, store: EvidenceStore, role_name: s
                 records += errors(f"could not list enabled regions: {e}")
                 continue
             regions_seen.update(enabled)
-            env = {k: v for k, v in os.environ.items() if not k.startswith("AWS_")}
+            env = {k: v for k, v in os.environ.items() if not k.startswith("AWS_") or _is_transport_setting(k)}
             env.update(extra_env or {})
             for k in ("AWS_SECURITY_TOKEN", "AWS_PROFILE"):
                 env.pop(k, None)
