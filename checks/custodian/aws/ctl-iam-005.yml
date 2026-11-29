@@ -1,0 +1,62 @@
+# CTL-IAM-005: unused credentials removed. Each policy finds violations (zero resources = pass).
+# Global (mapping regions: global): IAM users are account-wide; run once.
+#
+# Threshold: `unused_days` below is a bank-adjustable default of 90 days. Change the number on the
+# `unused_days` line only; every filter refers to it through the YAML anchor.
+#
+# A user is reported when, in the IAM credential report:
+# - a console password is enabled and was last used more than `unused_days` ago, or was never used
+#   and was set more than `unused_days` ago; or
+# - an ACTIVE access key was last used more than `unused_days` ago, or was never used and was
+#   created more than `unused_days` ago. Inactive keys are already disabled and are not reported.
+vars:
+  unused_days: &unused_days 90
+policies:
+- name: ctl-iam-005-unused-credentials
+  resource: aws.iam-user
+  description: IAM user with a console password or active access key unused for more than 90 days (default).
+  filters:
+  - or:
+    - and:
+      - type: credential
+        key: password_enabled
+        value: true
+      - or:
+        - type: credential
+          key: password_last_used
+          value_type: age
+          op: greater-than
+          value: *unused_days
+        - and:
+          - type: credential
+            key: password_last_used
+            value: absent
+          - type: credential
+            key: password_last_changed
+            value_type: age
+            op: greater-than
+            value: *unused_days
+    - and:
+      # annotates the user with its credential report row, which the list-item filter reads
+      - type: credential
+        key: access_keys.active
+        value: true
+      - type: list-item
+        key: '"c7n:credential-report".access_keys'
+        attrs:
+        - active: true
+        - or:
+          - type: value
+            key: last_used_date
+            value_type: age
+            op: greater-than
+            value: *unused_days
+          - and:
+            - type: value
+              key: last_used_date
+              value: absent
+            - type: value
+              key: last_rotated
+              value_type: age
+              op: greater-than
+              value: *unused_days

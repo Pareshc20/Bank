@@ -15,9 +15,7 @@ import pytest
 from click.testing import CliRunner
 from policy_harness import (
     POLICY_DIR,
-    VALIDATE_ONLY,
-    all_policy_names,
-    policy_names,
+    assert_policy_coverage,
     run_policy_file,
     runnable_names,
 )
@@ -296,14 +294,7 @@ def test_log002_log_group_retention_short(aws, custodian_env, tmp_path):
 # --- coverage, validation and the read-only lint -----------------------------------------------
 
 def test_every_policy_is_tested_or_declared_validate_only():
-    names = all_policy_names()
-    for control in FILES:
-        assert _file(control).is_file(), control
-    assert names, "no policies found"
-    assert names <= TESTED | set(VALIDATE_ONLY), sorted(names - TESTED - set(VALIDATE_ONLY))
-    assert not TESTED & set(VALIDATE_ONLY)
-    expected = {n for c in FILES if _file(c).is_file() for n in policy_names(_file(c))}
-    assert TESTED | set(VALIDATE_ONLY) >= expected
+    assert_policy_coverage(FILES, TESTED)
 
 
 @pytest.mark.parametrize("control", FILES)

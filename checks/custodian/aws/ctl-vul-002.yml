@@ -1,0 +1,14 @@
+# CTL-VUL-002: instances under patch management. Each policy finds violations (zero resources = pass).
+# Runs in each Indian region (mapping regions: india).
+policies:
+- name: ctl-vul-002-ec2-not-ssm-managed
+  resource: aws.ec2
+  description: >-
+    Running EC2 instance that is not an online SSM managed instance (no SSM agent registration,
+    or SSM ping status other than Online), so Patch Manager cannot patch it.
+  filters:
+  - State.Name: running
+  - type: ssm
+    key: PingStatus
+    value: Online
+    op: ne

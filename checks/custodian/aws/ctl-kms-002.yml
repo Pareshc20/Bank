@@ -1,0 +1,57 @@
+# CTL-KMS-002: encryption in transit. Each policy finds violations (zero resources = pass).
+# The ALB policies run in each Indian region (mapping regions: india). The S3 policy runs once
+# (mapping policy_regions: global) and checks every bucket's policy.
+policies:
+- name: ctl-kms-002-alb-http-listener-no-redirect
+  resource: aws.app-elb
+  description: Application load balancer with an HTTP listener whose default action is not a redirect to HTTPS.
+  filters:
+  - Type: application
+  - type: listener
+    key: Protocol
+    value: HTTP
+  - type: listener
+    matched: true
+    key: "length(DefaultActions[?Type=='redirect' && RedirectConfig.Protocol=='HTTPS'])"
+    value: 0
+- name: ctl-kms-002-alb-tls-policy-below-1-2
+  resource: aws.app-elb
+  description: >-
+    Application load balancer with an HTTPS listener whose security policy allows TLS below 1.2.
+    Allowed policies are the ELB policies with a TLS 1.2 or 1.3 minimum (ELBSecurityPolicy-TLS-1-2-*,
+    ELBSecurityPolicy-FS-1-2-*, ELBSecurityPolicy-TLS13-1-2-*, ELBSecurityPolicy-TLS13-1-3-*);
+    any other policy is reported.
+  filters:
+  - Type: application
+  - type: listener
+    key: Protocol
+    value: HTTPS
+  - type: listener
+    matched: true
+    key: SslPolicy
+    op: regex
+    value: "^(?!ELBSecurityPolicy-(TLS-1-2|FS-1-2|TLS13-1-2|TLS13-1-3)-).*$"
+- name: ctl-kms-002-s3-allows-non-tls
+  resource: aws.s3
+  description: >-
+    S3 bucket whose bucket policy has no Deny statement for Action "s3:*" or "*" with the
+    condition Bool aws:SecureTransport = false (requests without TLS are not refused).
+  filters:
+  - not:
+    - or:
+      - type: has-statement
+        statements:
+        - Effect: Deny
+          Action: s3:*
+          Condition:
+            Bool:
+              aws:SecureTransport: "false"
+          PartialMatch: Condition
+      - type: has-statement
+        statements:
+        - Effect: Deny
+          Action: "*"
+          Condition:
+            Bool:
+              aws:SecureTransport: "false"
+          PartialMatch: Condition

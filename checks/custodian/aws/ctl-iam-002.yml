@@ -1,0 +1,12 @@
+# CTL-IAM-002: least privilege. Each policy finds violations (zero resources = pass).
+# Global (mapping regions: global): IAM policies are account-wide; run once.
+policies:
+- name: ctl-iam-002-policy-allows-all
+  resource: aws.iam-policy
+  description: >-
+    Customer-managed IAM policy whose default version has an Allow statement for Action "*" on
+    Resource "*" with no Condition. AWS-managed policies (e.g. AdministratorAccess) are not included.
+  query:
+  - Scope: Local
+  filters:
+  - type: has-allow-all

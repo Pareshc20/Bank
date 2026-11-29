@@ -1,0 +1,13 @@
+# CTL-IAM-001: MFA for every console user. Each policy finds violations (zero resources = pass).
+# Global (mapping regions: global): IAM users are account-wide; run once.
+policies:
+- name: ctl-iam-001-console-user-no-mfa
+  resource: aws.iam-user
+  description: IAM user with a console password and no MFA device (IAM credential report).
+  filters:
+  - type: credential
+    key: password_enabled
+    value: true
+  - type: credential
+    key: mfa_active
+    value: false

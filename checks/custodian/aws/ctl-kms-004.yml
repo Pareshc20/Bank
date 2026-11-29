@@ -1,0 +1,13 @@
+# CTL-KMS-004: dedicated HSM for key custody. Each policy finds violations (zero resources = pass).
+# Runs in each Indian region (mapping regions: india). The account resource is reported when the
+# embedded (read-only) query finds no CloudHSM cluster in the ACTIVE state in that region.
+policies:
+- name: ctl-kms-004-no-active-cloudhsm
+  resource: aws.account
+  description: No CloudHSM cluster in the ACTIVE state in this region.
+  filters:
+  - type: missing
+    policy:
+      resource: aws.cloudhsm-cluster
+      filters:
+      - State: ACTIVE

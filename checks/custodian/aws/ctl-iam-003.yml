@@ -1,0 +1,20 @@
+# CTL-IAM-003: root account protected. Each policy finds violations (zero resources = pass).
+# Global (mapping regions: global): read from the IAM account summary; run once.
+# Both filters use `op: ne` so a missing summary value is reported rather than read as a pass.
+policies:
+- name: ctl-iam-003-root-no-mfa
+  resource: aws.account
+  description: The root user has no MFA device (IAM account summary AccountMFAEnabled is not 1).
+  filters:
+  - type: iam-summary
+    key: AccountMFAEnabled
+    value: 1
+    op: ne
+- name: ctl-iam-003-root-access-keys
+  resource: aws.account
+  description: The root user has access keys (IAM account summary AccountAccessKeysPresent is not 0).
+  filters:
+  - type: iam-summary
+    key: AccountAccessKeysPresent
+    value: 0
+    op: ne

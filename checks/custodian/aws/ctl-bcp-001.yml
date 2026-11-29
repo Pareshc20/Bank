@@ -1,0 +1,16 @@
+# CTL-BCP-001: backups stay in India. Each policy finds violations (zero resources = pass).
+# Runs in each Indian region (mapping regions: india).
+policies:
+- name: ctl-bcp-001-backup-copy-outside-india
+  resource: aws.backup-plan
+  description: >-
+    AWS Backup plan with a rule whose copy action targets a backup vault in a region other than
+    ap-south-1 (Mumbai) or ap-south-2 (Hyderabad).
+  filters:
+  - type: list-item
+    key: Rules[].CopyActions[]
+    attrs:
+    - type: value
+      key: DestinationBackupVaultArn
+      op: regex
+      value: "^arn:aws[a-z-]*:backup:(?!ap-south-1:|ap-south-2:).*$"

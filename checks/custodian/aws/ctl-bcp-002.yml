@@ -1,0 +1,8 @@
+# CTL-BCP-002: database backups enabled. Each policy finds violations (zero resources = pass).
+# Runs in each Indian region (mapping regions: india).
+policies:
+- name: ctl-bcp-002-rds-backups-disabled
+  resource: aws.rds
+  description: RDS DB instance with automated backups disabled (backup retention period 0).
+  filters:
+  - BackupRetentionPeriod: 0

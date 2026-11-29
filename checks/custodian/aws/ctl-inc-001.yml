@@ -1,0 +1,16 @@
+# CTL-INC-001: threat detection enabled. Each policy finds violations (zero resources = pass).
+# Runs in each Indian region (mapping regions: india): GuardDuty and Security Hub are regional.
+policies:
+- name: ctl-inc-001-guardduty-disabled
+  resource: aws.account
+  description: No GuardDuty detector, or the detector is not ENABLED, in this region.
+  filters:
+  - not:
+    - type: guard-duty
+      Detector.Status: ENABLED
+- name: ctl-inc-001-securityhub-disabled
+  resource: aws.account
+  description: Security Hub is not enabled in this region.
+  filters:
+  - type: securityhub
+    enabled: false
