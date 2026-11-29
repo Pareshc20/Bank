@@ -362,3 +362,65 @@ def evidence_import_cmd(ctx: click.Context, profile: Path, manifest: Path, store
         click.echo(f"ERROR {e}")
         ctx.exit(1)
     click.echo(f"run {meta.run_id}: manual evidence imported")
+
+
+@main.group()
+def release() -> None:
+    """Build, sign and verify release packages."""
+
+
+@release.command("build")
+@click.option("-o", "--out", "out", required=True, type=click.Path(file_okay=False, path_type=Path))
+@click.pass_context
+def release_build(ctx: click.Context, out: Path) -> None:
+    """Build the release archive, SHA256SUMS and RELEASE_NOTES.md in OUT."""
+    from .release import build_release
+
+    try:
+        archive = build_release(ctx.obj["repo"], out)
+    except ValueError as e:
+        click.echo(f"ERROR {e}")
+        ctx.exit(1)
+    click.echo(f"wrote {archive}")
+
+
+@release.command("keygen")
+@click.option("--private", "private", required=True, type=click.Path(dir_okay=False, path_type=Path))
+@click.option("--public", "public", required=True, type=click.Path(dir_okay=False, path_type=Path))
+def release_keygen(private: Path, public: Path) -> None:
+    """Generate an Ed25519 signing key pair (PEM)."""
+    from .release import keygen
+
+    keygen(private, public)
+    click.echo(f"wrote {private} (keep secret) and {public}")
+
+
+@release.command("sign")
+@click.argument("directory", type=click.Path(exists=True, file_okay=False, path_type=Path))
+@click.option("--key", required=True, type=click.Path(exists=True, dir_okay=False, path_type=Path))
+@click.pass_context
+def release_sign(ctx: click.Context, directory: Path, key: Path) -> None:
+    """Sign SHA256SUMS in DIRECTORY."""
+    from .release import sign_release
+
+    try:
+        click.echo(f"wrote {sign_release(directory, key)}")
+    except (ValueError, OSError) as e:
+        click.echo(f"ERROR {e}")
+        ctx.exit(1)
+
+
+@release.command("verify")
+@click.argument("directory", type=click.Path(exists=True, file_okay=False, path_type=Path))
+@click.option("--pubkey", required=True, type=click.Path(exists=True, dir_okay=False, path_type=Path))
+@click.pass_context
+def release_verify(ctx: click.Context, directory: Path, pubkey: Path) -> None:
+    """Verify the signature and hashes of the release in DIRECTORY."""
+    from .release import verify_release
+
+    try:
+        verify_release(directory, pubkey)
+    except (ValueError, OSError) as e:
+        click.echo(f"ERROR {e}")
+        ctx.exit(1)
+    click.echo("release verified")
