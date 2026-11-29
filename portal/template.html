@@ -263,6 +263,9 @@ fieldset{border:0;margin:0;padding:0;display:grid;gap:8px}
   <button type="button" class="iconbtn" id="theme" aria-label="Switch light or dark appearance">Appearance: Auto</button>
 </div></div>
 
+<!-- Loading -->
+<section class="view" id="v-loading" hidden><div class="wrap posture"><div class="eyebrow">Compliance Posture Portal</div><div class="sub" id="loadmsg">Loading the saved assessment…</div></div></section>
+
 <!-- First run -->
 <section class="view" id="v-welcome" hidden>
   <header class="wrap hero">
@@ -402,8 +405,34 @@ const lsGet=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return n
 const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 const toast=m=>{const t=$("toast");t.textContent=m;t.hidden=false;clearTimeout(toast.h);toast.h=setTimeout(()=>t.hidden=true,2600)};
 
+/* ---------- untrusted data boundary: everything read from the shared store is validated here ---------- */
+const ISO_D=/^\d{4}-\d{2}-\d{2}$/, HEX64=/^[0-9a-f]{64}$/, CTL_ID=/^CTL-[A-Z]{2,4}-\d{3}$/;
+const str=(v,max)=>typeof v==="string"?v.slice(0,max):"";
+function cleanProfile(d){
+  if(!d||typeof d!=="object")return null;
+  const arr=(v,allowed)=>Array.isArray(v)?v.filter(x=>allowed.includes(x)):[];
+  const p={bank_name:str(d.bank_name,120),bank_type:Object.keys(BT).includes(d.bank_type)?d.bank_type:"scb",clouds:arr(d.clouds,Object.keys(CLOUDS)),flags:arr(d.flags,Object.keys(FLAGS)),activities:arr(d.activities,Object.keys(ACTS)),updated_by:str(d.updated_by,100)||null,updated_at:str(d.updated_at,40)||null};
+  return p.bank_name?p:null;
+}
+function cleanScan(d){
+  if(!d||typeof d!=="object"||typeof d.imported_at!=="string"||!d.byControl||typeof d.byControl!=="object")return null;
+  const by={};
+  for(const [id,v] of Object.entries(d.byControl)){
+    if(!CTL_ID.test(id)||!v||!["pass","fail","error"].includes(v.result))continue;
+    by[id]={result:v.result,failCount:Math.max(0,Math.floor(Number(v.failCount)||0)),latest:typeof v.latest==="string"?v.latest:d.imported_at};
+  }
+  return {imported_at:d.imported_at,imported_by:str(d.imported_by,100)||null,file_sha256:HEX64.test(d.file_sha256)?d.file_sha256:"",records:Math.floor(Number(d.records)||0),ignored:Math.floor(Number(d.ignored)||0),sample:d.sample===true,byControl:by};
+}
+function cleanEvidence(d){
+  const items=(d&&Array.isArray(d.items)?d.items:[]).filter(i=>i&&typeof i.name==="string"&&ISO_D.test(i.attested_on)&&ISO_D.test(i.doc_date)&&HEX64.test(i.sha256))
+    .map(i=>({name:str(i.name,160),doc_date:i.doc_date,attested_by:str(i.attested_by,120),attested_on:i.attested_on,sha256:i.sha256,size:Math.floor(Number(i.size)||0),recorded_by:str(i.recorded_by,100)||null,recorded_at:str(i.recorded_at,40)}));
+  return {items};
+}
+function cleanSelf(d){return d&&["in_place","partly","not_in_place"].includes(d.answer)?{answer:d.answer,note:str(d.note,500),by:str(d.by,100)||null,at:ISO_D.test(d.at)?d.at:""}:null}
+const CLEAN={scans:cleanScan,evidence:cleanEvidence,self:cleanSelf};
+
 /* ---------- state ---------- */
-const S={profile:null,scans:{},evidence:{},self:{},mode:"connecting",canWrite:true,db:null,user:null,myId:null,names:{},pendingScan:null,downloads:null};
+const S={profile:null,scans:{},evidence:{},self:{},mode:"connecting",canWrite:true,db:null,user:null,myId:null,names:{},pendingScan:null,downloads:null,profileLoaded:false,loadTimedOut:false,confirmDel:null};
 
 function setMode(m){
   S.mode=m;const el=$("mode");
@@ -416,20 +445,28 @@ function setMode(m){
 /* ---------- persistence ---------- */
 async function write(path,data){
   if(S.mode==="readonly")throw new Error("read only");
+  if(S.db&&!S.profileLoaded)throw new Error("not loaded");
   if(!S.db){applyLocal(path,data);return}
   try{await S.db.doc(path).set(data)}
   catch(e){if(e&&(e.code==="invalid_argument"||e.code==="not_granted"||e.code==="revoked")){setMode("readonly");render();toast("You have view-only access, so this change was not saved.")}else{toast("Couldn't save. Check your connection and try again.")}throw e}
 }
 function applyLocal(path,data){
   const [col,id]=path.split("/");
-  if(col==="profile")S.profile=data;else S[col][id]=data;
+  if(col==="profile")S.profile=cleanProfile(data);else{const c=CLEAN[col](data);if(c)S[col][id]=c;else delete S[col][id]}
   render();
+}
+async function remove(path){
+  if(S.mode==="readonly"||(S.db&&!S.profileLoaded))return;
+  const [col,id]=path.split("/");
+  if(!S.db){delete S[col][id];render();return}
+  try{await S.db.doc(path).delete()}catch(e){if(e&&(e.code==="invalid_argument"||e.code==="not_granted"||e.code==="revoked")){setMode("readonly");render();toast("You have view-only access, so nothing was removed.")}else toast("Couldn't remove it. Try again.")}
 }
 function subscribe(){
   const db=S.db;
-  db.doc("profile/current").onSnapshot(s=>{S.profile=s.exists?s.data():null;render()},onDbError);
+  db.doc("profile/current").onSnapshot(s=>{S.profile=s.exists?cleanProfile(s.data()):null;S.profileLoaded=true;render()},e=>{onDbError(e)});
+  setTimeout(()=>{if(!S.profileLoaded){S.loadTimedOut=true;render()}},10000);
   for(const col of ["scans","evidence","self"]){
-    db.collection(col).onSnapshot(q=>{const m={};q.docs.forEach(d=>{m[d.id]=d.data()});S[col]=m;resolveNames();render()},onDbError);
+    db.collection(col).onSnapshot(q=>{const m={};q.docs.forEach(d=>{const c=CLEAN[col](d.data());if(c)m[d.id]=c});S[col]=m;resolveNames();render()},onDbError);
   }
 }
 function onDbError(e){if(e&&(e.code==="revoked"||e.code==="not_granted")){S.db=null;setMode("preview");render()}}
@@ -464,18 +501,26 @@ function compute(){
   const today=todayISO(), now=new Date();
   const sc=P.scope(D,S.profile,today);
   const scans=Object.entries(S.scans).map(([id,s])=>({id,...s})).sort((a,b)=>b.imported_at.localeCompare(a.imported_at));
-  const scanFor=id=>{for(const s of scans){if(s.byControl&&s.byControl[id])return s.byControl[id]}return undefined};
+  const real=scans.filter(s=>!s.sample);const usable=real.length?real:scans;
+  const recency=s=>Object.values(s.byControl).reduce((m,v)=>v.latest>m?v.latest:m,"")||s.imported_at;
+  const ordered=[...usable].sort((a,b)=>recency(b).localeCompare(recency(a)));
+  const scanFor=id=>{for(const s of ordered){if(s.byControl[id])return s.byControl[id]}return undefined};
   const row=c=>{const scan=scanFor(c.id);const items=(S.evidence[c.id]&&S.evidence[c.id].items)||[];const st=P.status(c,scan,items,now);const selfDoc=S.self[c.id];const selfAns=st==="not_assessed"&&selfDoc?selfDoc.answer:undefined;
     return {...c,area:AREAS[c.domain],scan,items,status:st,self:selfAns||null,selfDoc,bucket:P.bucket(c,st,selfAns),failCount:scan?scan.failCount:0,clauses:c.applicable}};
   const cur=sc.current.map(row), up=sc.upcoming.map(row);
   const gaps=P.rankGaps(cur.filter(r=>r.bucket));
-  return {today,sc,cur,up,gaps,scans,latest:scans[0]};
+  return {today,sc,cur,up,gaps,scans,latest:scans[0],sampleOnly:scans.length>0&&real.length===0};
 }
 
 /* ---------- routing ---------- */
 const VIEWS={dashboard:"v-dashboard",setup:"v-setup",import:"v-import",evidence:"v-evidence",controls:"v-sheets",upcoming:"v-sheets",clauses:"v-sheets","not-applicable":"v-sheets"};
 function route(){
   let h=(location.hash||"").slice(1);
+  if(S.mode==="connecting"||(S.db&&!S.profileLoaded)){
+    document.querySelectorAll(".view").forEach(v=>v.hidden=true);$("v-loading").hidden=false;$("navlinks").hidden=true;
+    $("loadmsg").textContent=S.loadTimedOut?"Can't reach the saved assessment yet. Check your connection; the page keeps trying.":"Loading the saved assessment…";
+    return "loading";
+  }
   if(!S.profile&&h!=="setup")h="welcome";
   else if(!VIEWS[h]&&h!=="welcome")h="dashboard";
   if(h==="welcome"&&S.profile)h="dashboard";
@@ -505,7 +550,7 @@ function renderDashboard(M){
   const cls={"High risk":"high","Medium risk":"medium","Low risk":"low","No open gaps":"none"}[label];
   $("d-posture").textContent=label;$("d-posture").className="label "+cls;
   $("d-bank").textContent=S.profile.bank_name;
-  $("d-sample").hidden=!(M.latest&&M.latest.sample);
+  $("d-sample").hidden=!M.sampleOnly;
   $("d-sub").textContent=(M.latest?`Last scan ${fmtIST(M.latest.imported_at)}`:"No scan imported yet")+` · Assessed against ${M.cur.length} controls in force · ${fmtDate(M.today)}`;
   const count=b=>M.cur.filter(r=>r.bucket===b).length;
   const desc={high:"High-severity controls failing, erroring, stale or without evidence",medium:"Medium-severity gaps, and high-severity controls with partial evidence",low:"Low-severity gaps"};
@@ -515,7 +560,7 @@ function renderDashboard(M){
   const selfN=M.cur.filter(r=>r.selfDoc&&r.status==="not_assessed").length;
   const pct=M.cur.length?Math.round(passing/M.cur.length*100):0;
   $("d-stats").innerHTML=[[`${passing}/${M.cur.length}`,"Controls passing or attested",`${pct}%`],[evOn,"Controls with evidence on file","Fingerprints only; files stay with the bank"],[selfN,"Self-declared answers","Not counted as passing"],[M.gaps.length,"Open gaps",`${M.gaps.filter(g=>g.status==="fail").length} with failing resources`]].map(([n,l,s])=>`<div class="stat"><span class="n" style="font-size:40px">${esc(n)}</span><span class="l">${l}</span><span class="s">${esc(s)}</span></div>`).join("");
-  $("d-gaps").innerHTML=M.gaps.slice(0,8).map(g=>`<a class="gap" href="#evidence" data-focus="${g.id}"><span class="rk ${g.bucket}" aria-hidden="true"></span><span class="gt">${esc(g.title)}</span><span class="rtag ${g.bucket}">${RISK[g.bucket]}</span><span class="gm">${g.id} · ${esc(STATUS[g.status])}${g.self?" · Self-declared: "+esc(P.SELF_LABEL[g.self]):""}${g.failCount?` · ${g.failCount} failing resource${g.failCount>1?"s":""}`:""} · ${esc(P.nextAction(g))}</span></a>`).join("")||'<p class="note">No open gaps in the controls in force.</p>';
+  $("d-gaps").innerHTML=M.gaps.slice(0,8).map(g=>`<a class="gap" href="#evidence" data-focus="${g.id}"><span class="rk ${g.bucket}" aria-hidden="true"></span><span class="gt">${esc(g.title)}</span><span class="rtag ${g.bucket}">${RISK[g.bucket]}</span><span class="gm">${g.id} · ${esc(STATUS[g.status])}${g.self?" · Self-declared: "+esc(P.SELF_LABEL[g.self]):""}${g.failCount?` · ${esc(g.failCount)} failing resource${g.failCount>1?"s":""}`:""} · ${esc(P.nextAction(g))}</span></a>`).join("")||'<p class="note">No open gaps in the controls in force.</p>';
   const max=Math.max(1,...Object.keys(AREAS).map(k=>M.cur.filter(r=>r.domain===k).length));
   $("d-areas").innerHTML=Object.entries(AREAS).map(([k,n])=>{const rs=M.cur.filter(r=>r.domain===k);if(!rs.length)return"";
     const seg=["high","medium","low",null].map(b=>{const c=rs.filter(r=>r.bucket===b).length;return c?`<span class="b-${b||"ok"}" style="width:${c/max*100}%"></span>`:""}).join("");
@@ -527,9 +572,10 @@ function renderDashboard(M){
   $("d-timeline").innerHTML=Object.keys(groups).sort().map(d=>`<div class="tl"><span class="days">${Math.max(0,days(d))}</span><span class="t">days until ${fmtDate(d)}</span><span class="d">${groups[d].length} control${groups[d].length>1?"s":""}: ${groups[d].map(c=>esc(c.title)).join("; ")}</span></div>`).join("")||'<p class="note">No upcoming obligations for this profile.</p>';
   $("export").hidden=!S.downloads;
 }
-function scanTable(scans){
+function scanTable(scans,manage){
   if(!scans.length)return '<p class="note">No scans imported yet.</p>';
-  return `<div style="overflow-x:auto"><table class="hist"><thead><tr><th class="nosort">Imported</th><th class="nosort">By</th><th class="nosort">Controls</th><th class="nosort">File fingerprint</th></tr></thead><tbody>${scans.map(s=>`<tr><td data-label="Imported">${esc(fmtIST(s.imported_at))}${s.sample?' <span class="tag unv">Sample</span>':""}</td><td data-label="By">${esc(who(s.imported_by)||"—")}</td><td data-label="Controls">${Object.keys(s.byControl||{}).length}</td><td data-label="Fingerprint" class="fp" title="${esc(s.file_sha256)}">${esc((s.file_sha256||"").slice(0,12))}…</td></tr>`).join("")}</tbody></table></div>`;
+  const act=s=>!manage?"":S.confirmDel===s.id?`<td data-label="Remove" class="w"><span class="note">Remove this scan?</span> <button type="button" class="linkbtn" data-delscan-confirm="${esc(s.id)}">Remove</button> <button type="button" class="linkbtn" data-delscan-keep>Keep</button></td>`:`<td data-label="Remove" class="w"><button type="button" class="linkbtn" data-delscan="${esc(s.id)}">Remove</button></td>`;
+  return `<div style="overflow-x:auto"><table class="hist"><thead><tr><th class="nosort">Imported</th><th class="nosort">By</th><th class="nosort">Controls</th><th class="nosort">File fingerprint</th>${manage?'<th class="nosort w"></th>':""}</tr></thead><tbody>${scans.map(s=>`<tr><td data-label="Imported">${esc(fmtIST(s.imported_at))}${s.sample?' <span class="tag unv">Sample</span>':""}</td><td data-label="By">${esc(who(s.imported_by)||"—")}</td><td data-label="Controls">${Object.keys(s.byControl).length}</td><td data-label="Fingerprint" class="fp" title="${esc(s.file_sha256)}">${s.file_sha256?esc(s.file_sha256.slice(0,12))+"…":"—"}</td>${act(s)}</tr>`).join("")}</tbody></table></div>${manage&&scans.some(s=>s.sample)&&scans.some(s=>!s.sample)?'<p class="note">Sample scans are ignored now that a real scan exists.</p>':""}`;
 }
 
 /* setup */
@@ -583,7 +629,7 @@ $("savescan").addEventListener("click",async()=>{
   const now=new Date();const id=now.toISOString().replace(/[-:]/g,"").replace(/\.\d+Z$/,"Z");
   try{await write("scans/"+id,{...S.pendingScan,imported_at:now.toISOString(),imported_by:S.myId||null});S.pendingScan=null;$("savescan").hidden=true;$("i-result").innerHTML="";toast("Scan saved");location.hash="dashboard"}catch(e){}
 });
-function renderImport(M){$("i-scans").innerHTML=scanTable(M.scans)}
+function renderImport(M){$("i-scans").innerHTML=scanTable(M.scans,S.mode!=="readonly")}
 
 /* evidence */
 const openForms=new Set();let focusId=null;
@@ -670,6 +716,9 @@ document.addEventListener("click",async e=>{
   if(b.dataset.open){openForms.add(b.dataset.open);render();const f=document.querySelector(`form[data-add="${b.dataset.open}"] input`);f&&f.focus();return}
   if(b.dataset.cancel){openForms.delete(b.dataset.cancel);render();return}
   if(b.dataset.self){const id=b.dataset.self,a=b.dataset.ans;try{await write("self/"+id,{answer:a,note:"",by:S.myId||null,at:todayISO()});toast(`Self-declared: ${P.SELF_LABEL[a]}`)}catch(err){}return}
+  if(b.dataset.delscan){S.confirmDel=b.dataset.delscan;render();return}
+  if(b.dataset.delscanConfirm){const id=b.dataset.delscanConfirm;S.confirmDel=null;await remove("scans/"+id);toast("Scan removed");render();return}
+  if(b.hasAttribute("data-delscan-keep")){S.confirmDel=null;render();return}
   if(b.dataset.copyfp){copyText(b.dataset.copyfp,"Fingerprint copied");return}
   if(b.id==="e-clear"||b.id==="e-clear2"){["e-q","e-bucket","e-area","e-auto"].forEach(i=>$(i).value="");render();return}
   if(b.id==="copygaps"){const M=compute();copyText(P.gapCsv(gapRows(M)),`Copied ${M.gaps.length} gaps as CSV`);return}
