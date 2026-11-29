@@ -100,7 +100,9 @@ Deploy `deploy/aws/member-readonly-role.yaml` as a CloudFormation StackSet to ev
 use `CAPABILITY_NAMED_IAM`.
 
 The role grants read actions only (the AWS managed policy `SecurityAudit` plus a short inline list) and
-explicitly denies data-plane reads such as `s3:GetObject` and `secretsmanager:GetSecretValue`. Before you
+explicitly denies data-plane reads such as `s3:GetObject*`, `secretsmanager:GetSecretValue`,
+`logs:GetLogEvents`, `sqs:ReceiveMessage` and `lambda:GetFunction` (the full list is in
+`deploy/aws/README.md`). Before you
 approve it, compare SecurityAudit with the copy in our tests:
 
 ```sh
@@ -111,12 +113,14 @@ If the current version differs, tell the vendor. The test fixture is an unverifi
 
 ## 5. Upload the engagement profile
 
-Replace the placeholder account IDs in the sample profile (`111111111111`) with the bank's real in-scope
-accounts. The profile lists the in-scope accounts, regions, clouds, bank type and activities. Check it first with
-`bccm resolve`, then upload it to the bucket key you passed as `ProfileS3Key`.
+Copy the sample profile to `profile.yaml` and replace its placeholder account IDs (`111111111111`) with the
+bank's real in-scope accounts. The profile lists the in-scope accounts, regions, clouds, bank type and
+activities. Check that same file with `bccm resolve`, then upload it to the bucket key you passed as
+`ProfileS3Key`.
 
 ```sh
-bccm resolve profiles/examples/scb-aws-payments.yaml
+cp profiles/examples/scb-aws-payments.yaml profile.yaml   # then edit the accounts
+bccm resolve profile.yaml
 aws s3 cp profile.yaml s3://<evidence-bucket>/config/profile.yaml
 ```
 

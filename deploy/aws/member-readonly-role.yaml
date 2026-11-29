@@ -53,14 +53,28 @@ Resources:
               - Sid: DenyDataPlaneReads
                 Effect: Deny
                 Action:
-                  - s3:GetObject
+                  - s3:GetObject*
                   - dynamodb:GetItem
+                  - dynamodb:BatchGetItem
                   - dynamodb:Query
                   - dynamodb:Scan
+                  - dynamodb:PartiQLSelect
                   - secretsmanager:GetSecretValue
                   - kms:Decrypt
                   - rds-data:*
+                  - rds:DownloadDBLogFilePortion
+                  - rds:DownloadCompleteDBLogFile
                   - ssm:GetParameter*
+                  - logs:GetLogEvents
+                  - logs:FilterLogEvents
+                  - logs:StartQuery
+                  - logs:GetQueryResults
+                  - kinesis:GetRecords
+                  - sqs:ReceiveMessage
+                  - athena:GetQueryResults
+                  - ec2:GetConsoleOutput
+                  - ec2:GetConsoleScreenshot
+                  - lambda:GetFunction
                 Resource: "*"
 
 Outputs:

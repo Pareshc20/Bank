@@ -44,30 +44,53 @@ It creates:
   - The task has a read-only root filesystem with a scratch volume at `/tmp`, and a security group that allows HTTPS egress only.
   - Use private subnets with a NAT gateway, or VPC endpoints, for every AWS API the checks call.
 - **Task role.**
-  - `sts:AssumeRole` on `arn:aws:iam::*:role/bccm-readonly`, only when `aws:PrincipalOrgID` equals `OrgId`.
+  - `sts:AssumeRole` on `arn:aws:iam::*:role/bccm-readonly`, with an `aws:PrincipalOrgID` = `OrgId` condition as defence-in-depth. What actually limits which accounts the task can enter is the member role's trust policy, which trusts only this task role.
   - `s3:PutObject`, `s3:GetObject` and `s3:ListBucket` on the evidence bucket only.
   - The KMS key policy lets this role use the key only through S3 (`kms:ViaService`).
 - **Logs.** A CloudWatch log group, encrypted with the same key, with 365-day retention.
 
-Deploy (needs `CAPABILITY_IAM`):
+Deploy (needs `CAPABILITY_IAM`). The ECR repository is created by this stack, so the real image cannot exist
+before the first deploy. Follow the same bootstrap as `docs/aws-runbook.md` (steps 2 and 3): deploy with a
+placeholder `ImageUri`, build and push the image, then update the stack with the image digest. Until the
+update, scheduled runs fail harmlessly because the placeholder cannot be pulled.
 
-```sh
-aws cloudformation deploy --region ap-south-1 --stack-name bccm \
-  --template-file deploy/aws/compliance-account.yaml --capabilities CAPABILITY_IAM \
-  --parameter-overrides EvidenceRetentionDays=2555 ImageUri=<repo-uri>@sha256:<digest> \
-    OrgId=o-xxxxxxxxxx ProfileS3Key=config/profile.yaml \
-    BreakGlassRoleArn=arn:aws:iam::<compliance-account>:role/<break-glass> \
-    VpcId=vpc-… SubnetIds=subnet-…,subnet-…
-```
+1. Deploy with a placeholder image:
 
-Then:
+   ```sh
+   aws cloudformation deploy --region ap-south-1 --stack-name bccm \
+     --template-file deploy/aws/compliance-account.yaml --capabilities CAPABILITY_IAM \
+     --parameter-overrides EvidenceRetentionDays=2555 ImageUri=placeholder.invalid/bccm:pending \
+       OrgId=o-xxxxxxxxxx ProfileS3Key=config/profile.yaml \
+       BreakGlassRoleArn=arn:aws:iam::<compliance-account>:role/<break-glass> \
+       VpcId=vpc-… SubnetIds=subnet-…,subnet-…
+   ```
 
-1. Build the image from the repository root (`docker build -t bccm .`).
-2. Push it to the `RepositoryUri` output. The repository has immutable tags, so reference the image by digest.
-3. Update `ImageUri` if it changed.
+2. Build the image from the repository root and push it to the `RepositoryUri` output (log in to ECR first):
+
+   ```sh
+   docker build -t bccm .
+   docker tag bccm <RepositoryUri>:0.2.0
+   docker push <RepositoryUri>:0.2.0
+   ```
+
+3. The repository has immutable tags, so reference the image by digest. Update the stack with the same
+   parameters, changing only `ImageUri`:
+
+   ```sh
+   aws cloudformation deploy --region ap-south-1 --stack-name bccm \
+     --template-file deploy/aws/compliance-account.yaml --capabilities CAPABILITY_IAM \
+     --parameter-overrides EvidenceRetentionDays=2555 ImageUri=<RepositoryUri>@sha256:<digest> \
+       OrgId=o-xxxxxxxxxx ProfileS3Key=config/profile.yaml \
+       BreakGlassRoleArn=arn:aws:iam::<compliance-account>:role/<break-glass> \
+       VpcId=vpc-… SubnetIds=subnet-…,subnet-…
+   ```
+
 4. Upload the engagement profile to `ProfileS3Key`.
 
-The task starts the image as `bccm` (`ENTRYPOINT ["bccm"]`), as a non-root user. The image contains the package, its pinned dependencies (`deploy/aws/requirements.txt`) and the content (registers, controls, overlays, mappings, checks). It contains no engagement profile.
+The image's default entrypoint is the `bccm` CLI, but the task definition overrides it: the scheduled task
+runs `python /app/deploy/aws/entrypoint.py` as a non-root user. The image contains the package, its pinned
+dependencies (`deploy/aws/requirements.txt`) and the content (registers, controls, overlays, mappings, checks).
+It contains no engagement profile.
 
 ## 2. Member accounts (`member-readonly-role.yaml`)
 
@@ -88,7 +111,7 @@ The role trusts only that task role. Its permissions:
   `tests/test_deploy_aws.py::test_member_role_covers_check_permissions` checks the coverage. It takes every permission c7n declares for the custodian policies, plus the native collectors' API calls, and checks each one against a snapshot of SecurityAudit (`tests/fixtures/aws/security-audit-actions.json`) plus this inline policy. It also checks that no needed action falls under the explicit Deny below.
 
   **The snapshot is unverified.** It was taken from a third-party mirror of AWS managed policies, not from AWS directly; its `_source` field says where it came from. Before relying on it, compare it with `aws iam get-policy-version --policy-arn arn:aws:iam::aws:policy/SecurityAudit --version-id v95` (or the current default version), and refresh it when AWS changes the managed policy.
-- **An explicit `Deny` on data-plane reads:** `s3:GetObject`, `dynamodb:GetItem`, `dynamodb:Query`, `dynamodb:Scan`, `secretsmanager:GetSecretValue`, `kms:Decrypt`, `rds-data:*` and `ssm:GetParameter*`. The `Deny` applies even if SecurityAudit or another policy ever allows them.
+- **An explicit `Deny` on data-plane reads:** `s3:GetObject*`, `dynamodb:GetItem`, `dynamodb:BatchGetItem`, `dynamodb:Query`, `dynamodb:Scan`, `dynamodb:PartiQLSelect`, `secretsmanager:GetSecretValue`, `kms:Decrypt`, `rds-data:*`, `rds:DownloadDBLogFilePortion`, `rds:DownloadCompleteDBLogFile`, `ssm:GetParameter*`, `logs:GetLogEvents`, `logs:FilterLogEvents`, `logs:StartQuery`, `logs:GetQueryResults`, `kinesis:GetRecords`, `sqs:ReceiveMessage`, `athena:GetQueryResults`, `ec2:GetConsoleOutput`, `ec2:GetConsoleScreenshot` and `lambda:GetFunction` (which returns a download link to the function code). The `Deny` applies even if SecurityAudit or another policy ever allows them.
 
 Organisation-level checks (`org-region-guardrail`) need Organizations read access. They report `not_assessed` unless the role is also deployed in the management account or in a delegated administrator account.
 

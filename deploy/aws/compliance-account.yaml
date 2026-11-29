@@ -29,7 +29,7 @@ Parameters:
   OrgId:
     Type: String
     AllowedPattern: ^o-[a-z0-9]{10,32}$
-    Description: AWS Organizations ID; the task role may assume bccm-readonly only within it.
+    Description: AWS Organizations ID, used in an aws:PrincipalOrgID condition on the task role's AssumeRole as defence-in-depth. The restriction on which accounts can be entered is the member role's trust policy, which trusts only the task role.
   ProfileS3Key:
     Type: String
     MinLength: 1

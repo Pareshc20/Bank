@@ -136,3 +136,10 @@ def test_raw_artefact_not_required_for_other_results_or_manual():
         rec(result=result, **bare).validate()
     rec(result="pass", collector="manual", **bare).validate()
     rec(result="manual_attested", collector="manual").validate()
+
+
+def test_pyproject_requires_boto3_with_conditional_puts():
+    """S3Store.write_run relies on put_object(IfNoneMatch=...), available from boto3 1.36."""
+    from pathlib import Path
+    text = (Path(__file__).resolve().parents[1] / "pyproject.toml").read_text()
+    assert '"boto3>=1.36"' in text

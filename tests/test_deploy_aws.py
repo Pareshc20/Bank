@@ -28,8 +28,12 @@ ALL_TEMPLATES = RUNTIME + BASELINE
 INDIA = {"ap-south-1", "ap-south-2"}
 SECURITY_AUDIT_ARN = "arn:aws:iam::aws:policy/SecurityAudit"
 READ_ACTION = re.compile(r"^[a-z0-9-]+:(Get|List|Describe|BatchGet|Search|Lookup)")
-DATA_DENY = {"s3:GetObject", "dynamodb:GetItem", "dynamodb:Query", "dynamodb:Scan",
-             "secretsmanager:GetSecretValue", "kms:Decrypt", "rds-data:*", "ssm:GetParameter*"}
+DATA_DENY = {"s3:GetObject*", "dynamodb:GetItem", "dynamodb:BatchGetItem", "dynamodb:Query", "dynamodb:Scan",
+             "dynamodb:PartiQLSelect", "secretsmanager:GetSecretValue", "kms:Decrypt", "rds-data:*",
+             "ssm:GetParameter*", "rds:DownloadDBLogFilePortion", "rds:DownloadCompleteDBLogFile",
+             "logs:GetLogEvents", "logs:FilterLogEvents", "logs:StartQuery", "logs:GetQueryResults",
+             "kinesis:GetRecords", "sqs:ReceiveMessage", "athena:GetQueryResults", "ec2:GetConsoleOutput",
+             "ec2:GetConsoleScreenshot", "lambda:GetFunction"}
 # Native collectors (src/bccm/aws/collectors.py and collect.py) call these APIs in member accounts.
 COLLECTOR_ACTIONS = {
     "ec2:DescribeRegions",
@@ -568,3 +572,33 @@ def test_entrypoint_main_stops_on_failure(ep):
 
 def test_entrypoint_main_bad_config_exits_nonzero(ep):
     assert ep.main(env={}, s3=FakeS3(), run=lambda cmd: 0) == 2
+
+
+# ---------------------------------------------------------------- deploy docs agree with the templates
+def test_readme_describes_task_entrypoint_not_bccm_entrypoint():
+    text = (DEPLOY / "README.md").read_text()
+    assert 'ENTRYPOINT ["bccm"]' not in text
+    assert "deploy/aws/entrypoint.py" in text
+
+
+def test_readme_deploy_order_matches_runbook_bootstrap():
+    text = (DEPLOY / "README.md").read_text()
+    first_deploy = text.index("aws cloudformation deploy")
+    assert "placeholder" in text[:first_deploy + 600].lower()
+    i_placeholder = text.index("ImageUri=placeholder.invalid/bccm:pending")
+    i_push = text.index("docker push")
+    i_update = text.index("ImageUri=<RepositoryUri>@sha256:<digest>")
+    assert i_placeholder < i_push < i_update
+
+
+def test_runbook_checks_and_uploads_the_same_profile():
+    text = (ROOT / "docs" / "aws-runbook.md").read_text()
+    resolved = re.findall(r"^bccm resolve (\S+)", text, re.M)
+    uploaded = re.findall(r"^aws s3 cp (\S+) s3://<evidence-bucket>/config/profile\.yaml", text, re.M)
+    assert resolved and uploaded and set(resolved) == set(uploaded), (resolved, uploaded)
+
+
+def test_org_id_description_does_not_overclaim():
+    desc = compliance()["Parameters"]["OrgId"]["Description"].lower()
+    assert "defence-in-depth" in desc and "trust policy" in desc
+    assert "only within" not in desc
