@@ -5,6 +5,19 @@
   "type": "object",
   "required": ["control_id", "cloud", "result", "checked_at", "collector", "module_version", "run_id"],
   "additionalProperties": false,
+  "$comment": "Automated pass/fail must carry its raw artefact (collector manual is exempt).",
+  "allOf": [
+    {
+      "if": {
+        "required": ["result", "collector"],
+        "properties": {"result": {"enum": ["pass", "fail"]}, "collector": {"not": {"const": "manual"}}}
+      },
+      "then": {
+        "required": ["raw_artefact_uri", "raw_artefact_sha256"],
+        "properties": {"raw_artefact_uri": {"type": "string", "minLength": 1}, "raw_artefact_sha256": {"type": "string"}}
+      }
+    }
+  ],
   "properties": {
     "control_id": {"type": "string", "minLength": 1},
     "cloud": {"type": "string", "minLength": 1},
@@ -16,7 +29,7 @@
     "collector": {"type": "string", "minLength": 1},
     "module_version": {"type": "string", "minLength": 1},
     "policy_id": {"type": ["string", "null"]},
-    "run_id": {"type": "string", "pattern": "^\\d{8}T\\d{6}Z$"},
+    "run_id": {"type": "string", "pattern": "^\\d{8}T\\d{6}Z(-[0-9a-f]{8})?$"},
     "raw_artefact_uri": {"type": ["string", "null"]},
     "raw_artefact_sha256": {"type": ["string", "null"], "pattern": "^[0-9a-f]{64}$"},
     "config_snapshot_uri": {"type": ["string", "null"]},

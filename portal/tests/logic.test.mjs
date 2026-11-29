@@ -114,6 +114,18 @@ test("automated results older than the frequency window are stale", () => {
   assert.equal(P.status(ev, { result: "pass", latest: "2019-01-01T00:00:00Z" }, [{ attested_on: "2026-11-20" }], now), "pass");
 });
 
+test("suffixed run ids (YYYYMMDDTHHMMSSZ-<8 hex>) parse and keep time order", () => {
+  const ids = new Set(["CTL-A-001"]);
+  const text = [rec({ control_id: "CTL-A-001", result: "fail", run_id: "20261128T000000Z-ffffffff", resource_id: "res-1" }),
+    rec({ control_id: "CTL-A-001", result: "pass", run_id: "20261128T000001Z-00000000" })].map((r) => JSON.stringify(r)).join("\n");
+  const parsed = P.parseScan(text);
+  assert.deepEqual(parsed.errors, []);
+  assert.equal(P.aggregate(parsed.records, ids).byControl["CTL-A-001"].result, "pass");
+  const mixed = P.aggregate([rec({ control_id: "CTL-A-001", result: "fail", run_id: "20261128T000000Z", resource_id: "res-1" }),
+    rec({ control_id: "CTL-A-001", result: "pass", run_id: "20261128T000000Z-0a1b2c3d" })], ids);
+  assert.equal(mixed.byControl["CTL-A-001"].result, "pass");
+});
+
 const NOW = new Date("2026-11-29T00:00:00Z");
 test("partial needs scan pass and fresh attestation", () => {
   const c = ctl({ automation: "partial", frequency: "monthly" });

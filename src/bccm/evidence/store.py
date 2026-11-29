@@ -6,6 +6,8 @@ import json
 from pathlib import Path
 from typing import Iterator, Protocol
 
+from botocore.exceptions import ClientError
+
 from .model import EvidenceRecord, RunMeta
 
 
@@ -103,8 +105,14 @@ class S3Store:
         r = self._s3.list_objects_v2(Bucket=self.bucket, Prefix=run, MaxKeys=1)
         if r.get("KeyCount", 0):
             raise FileExistsError(f"run already exists: s3://{self.bucket}/{run}")
-        self._s3.put_object(Bucket=self.bucket, Key=run + "records.jsonl", Body=lines.encode())
-        self._s3.put_object(Bucket=self.bucket, Key=run + "meta.json", Body=meta_text.encode())
+        # Conditional puts: a racing writer of the same run key gets PreconditionFailed, never an overwrite.
+        for name, body in (("records.jsonl", lines), ("meta.json", meta_text)):
+            try:
+                self._s3.put_object(Bucket=self.bucket, Key=run + name, Body=body.encode(), IfNoneMatch="*")
+            except ClientError as e:
+                if e.response.get("Error", {}).get("Code") in ("PreconditionFailed", "ConditionalRequestConflict"):
+                    raise FileExistsError(f"run already exists: s3://{self.bucket}/{run}") from e
+                raise
 
     def _run_ids(self) -> list[str]:
         base = self._key("runs/")

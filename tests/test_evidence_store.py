@@ -15,7 +15,7 @@ def rec(**kw):
         control_id="C-1", cloud="aws", account="111122223333", region="ap-south-1",
         resource_id="r-1", result="pass", checked_at="2026-11-28T10:00:00Z",
         collector="custodian/0.9.53", module_version=__version__, policy_id="p1",
-        run_id="20261128T100000Z", raw_artefact_uri=None, raw_artefact_sha256=None,
+        run_id="20261128T100000Z", raw_artefact_uri="raw/x.json", raw_artefact_sha256="b" * 64,
         config_snapshot_uri=None, config_snapshot_sha256=None, attested_by=None, note=None,
     )
     d.update(kw)
@@ -28,7 +28,22 @@ def meta(run_id="20261128T100000Z"):
 
 
 def test_new_run_id():
-    assert new_run_id(datetime(2026, 11, 28, 10, 0, 0, tzinfo=timezone.utc)) == "20261128T100000Z"
+    import re
+    now = datetime(2026, 11, 28, 10, 0, 0, tzinfo=timezone.utc)
+    rid = new_run_id(now)
+    assert re.fullmatch(r"20261128T100000Z-[0-9a-f]{8}", rid)
+    assert new_run_id(datetime(2026, 11, 28, 10, 0, 1, tzinfo=timezone.utc)) > rid  # time order kept
+    rec(run_id=rid).validate()
+
+
+def test_two_runs_in_the_same_second_do_not_collide(tmp_path):
+    now = datetime(2026, 11, 28, 10, 0, 0, tzinfo=timezone.utc)
+    a, b = new_run_id(now), new_run_id(now)
+    assert a != b
+    s = LocalStore(tmp_path)
+    s.write_run(meta(a), [rec(run_id=a)])
+    s.write_run(meta(b), [rec(run_id=b)])
+    assert {m.run_id for m in s.iter_runs()} == {a, b}
 
 
 def test_put_raw_is_content_addressed(tmp_path):
@@ -84,3 +99,40 @@ def test_open_store_dispatch(tmp_path):
     with mock_aws():
         s = open_store("s3://bucket/pre/fix")
         assert isinstance(s, S3Store) and s.bucket == "bucket" and s.prefix == "pre/fix"
+
+
+@mock_aws
+def test_s3_second_write_of_same_run_key_fails_even_if_listing_misses_it(monkeypatch):
+    """Conditional put (IfNoneMatch="*") makes the S3 write atomic against a racing writer."""
+    boto3.client("s3", region_name="ap-south-1").create_bucket(
+        Bucket="evbucket", CreateBucketConfiguration={"LocationConstraint": "ap-south-1"})
+    s = S3Store("evbucket", "ev")
+    s.write_run(meta(), [rec()])
+    real_list = s._s3.list_objects_v2
+    monkeypatch.setattr(s._s3, "list_objects_v2", lambda **kw: {"KeyCount": 0} if kw.get("MaxKeys") == 1
+                        else real_list(**kw))
+    with pytest.raises(FileExistsError):
+        s.write_run(meta(), [rec(resource_id="other")])
+    assert [r.resource_id for r in S3Store("evbucket", "ev").iter_records()] == ["r-1"]
+
+
+SHA = "a" * 64
+
+
+@pytest.mark.parametrize("result", ["pass", "fail"])
+def test_automated_pass_fail_requires_raw_artefact(result):
+    with pytest.raises(ValueError, match="raw_artefact"):
+        rec(result=result, raw_artefact_uri=None, raw_artefact_sha256=None).validate()
+    with pytest.raises(ValueError, match="raw_artefact"):
+        rec(result=result, raw_artefact_uri="raw/x.json", raw_artefact_sha256=None).validate()
+    with pytest.raises(ValueError, match="raw_artefact"):
+        rec(result=result, raw_artefact_uri=None, raw_artefact_sha256=SHA).validate()
+    rec(result=result, raw_artefact_uri="raw/x.json", raw_artefact_sha256=SHA).validate()
+
+
+def test_raw_artefact_not_required_for_other_results_or_manual():
+    bare = dict(raw_artefact_uri=None, raw_artefact_sha256=None)
+    for result in ("error", "not_assessed", "supporting", "not_applicable"):
+        rec(result=result, **bare).validate()
+    rec(result="pass", collector="manual", **bare).validate()
+    rec(result="manual_attested", collector="manual").validate()

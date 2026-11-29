@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import secrets
 from dataclasses import asdict, dataclass, fields
 from datetime import datetime, timezone
 from functools import lru_cache
@@ -85,6 +86,7 @@ class RunMeta:
 
 
 def new_run_id(now: datetime) -> str:
+    """`YYYYMMDDTHHMMSSZ-<8 hex>`: sorts by time; the random suffix keeps runs in the same second apart."""
     if now.tzinfo is not None:
         now = now.astimezone(timezone.utc)
-    return now.strftime("%Y%m%dT%H%M%SZ")
+    return now.strftime("%Y%m%dT%H%M%SZ") + "-" + secrets.token_hex(4)

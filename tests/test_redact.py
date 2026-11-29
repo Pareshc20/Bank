@@ -78,7 +78,8 @@ def seeded(tmp_path):
         rec("CTL-GOV-002", "fail", resource="vol-0123456789abcdef0", raw_artefact_uri=RAW,
             raw_artefact_sha256="a" * 64, config_snapshot_uri="s3://bkt/cfg.json",
             note=f"finding on {ARN} in 111122223333"),
-        rec("CTL-GOV-002", "pass", resource="i-0abc123def4567890", run="20261127T000000Z"),
+        rec("CTL-GOV-002", "pass", resource="i-0abc123def4567890", run="20261127T000000Z",
+            raw_artefact_uri=RAW, raw_artefact_sha256="a" * 64),
         att("CTL-GOV-001", "2026-11-20T00:00:00Z").__class__(
             **{**att("CTL-GOV-001", "2026-11-20T00:00:00Z").to_dict(),
                "attested_by": "ops 111122223333", "note": f"see {ARN}"}),
