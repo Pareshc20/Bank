@@ -383,3 +383,18 @@ def test_org_guardrail_other_condition_fails(aws, session, store):
             "Condition": {"StringNotEquals": {"aws:RequestedRegion": ["ap-south-1"]},
                           "StringEquals": {"aws:ResourceTag/env": "prod"}}}
     assert _guard(aws, session, store, stmt) == ["fail"]
+
+
+@pytest.mark.parametrize("op,key,value", [
+    ("ArnNotLike", "aws:PrincipalArn", "*"),
+    ("ArnNotLike", "aws:PrincipalARN", "arn:aws:iam::*:*"),
+    ("ArnNotLike", "aws:PrincipalArn", ["arn:aws:iam::*:role/BreakGlass", "arn:aws:iam::*:role/*"]),
+    ("ArnNotEquals", "aws:PrincipalArn", "arn:aws:iam::*:user/*"),
+    ("StringNotLike", "aws:PrincipalTag/team", "*"),
+])
+def test_org_guardrail_wildcard_principal_exemption_fails(aws, session, store, op, key, value):
+    """An exemption that matches every principal exempts everyone, so the SCP denies nothing."""
+    stmt = {"Effect": "Deny", "NotAction": AWS_DOC_NOTACTION, "Resource": "*",
+            "Condition": {"StringNotEquals": {"aws:RequestedRegion": ["ap-south-1", "ap-south-2"]},
+                          op: {key: value}}}
+    assert _guard(aws, session, store, stmt) == ["fail"]

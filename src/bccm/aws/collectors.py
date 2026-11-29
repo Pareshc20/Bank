@@ -127,6 +127,22 @@ def _principal_key(key: str) -> bool:
     return k == "aws:principalarn" or k.startswith("aws:principaltag/")
 
 
+def _exempts_everyone(value) -> bool:
+    """True if a principal-exemption value matches every principal: a bare "*", or an ARN pattern for any
+    account ("::*:") whose principal part is a wildcard (":*", "role/*", "user/*", ...)."""
+    for v in _as_list(value):
+        if not isinstance(v, str):
+            return True
+        v = v.strip()
+        if v in ("*", "") or v.endswith(":*") and v.count(":") <= 1:
+            return True
+        if "::*:" in v:
+            principal = v.split("::*:", 1)[1]
+            if principal in ("*", "") or principal.endswith("/*") and "/" not in principal[:-2]:
+                return True
+    return False
+
+
 def _region_condition(cond: dict) -> list[str] | None:
     """The allowed regions if the condition is a region deny plus only principal exemptions, else None."""
     allowed = None
@@ -137,7 +153,7 @@ def _region_condition(cond: dict) -> list[str] | None:
         for key, value in keys.items():
             if key.lower() == "aws:requestedregion" and base == "StringNotEquals" and allowed is None:
                 allowed = _as_list(value)
-            elif base in PRINCIPAL_OPERATORS and _principal_key(key):
+            elif base in PRINCIPAL_OPERATORS and _principal_key(key) and not _exempts_everyone(value):
                 continue
             else:
                 return None
