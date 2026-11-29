@@ -174,3 +174,19 @@ test("no compliance claims in strings", () => {
   assert.equal(src.includes("is compliant"), false);
   assert.equal(src.includes("ensures compliance"), false);
 });
+
+test("other bank types use the SCB baseline, marked provisional", () => {
+  const scb = P.scope(DATA, PROFILE, "2026-11-29");
+  assert.equal(scb.provisional, false);
+  for (const bt of ["sfb", "pb", "ucb", "lab", "rrb"]) {
+    const s = P.scope(DATA, { ...PROFILE, bank_type: bt }, "2026-11-29");
+    assert.equal(s.provisional, true, bt);
+    assert.equal(s.current.length + s.upcoming.length, scb.current.length + scb.upcoming.length, bt);
+  }
+});
+
+test("scope does not depend on the clouds selected", () => {
+  const a = P.scope(DATA, { ...PROFILE, clouds: ["aws"] }, "2026-11-29");
+  const b = P.scope(DATA, { ...PROFILE, clouds: ["azure", "gcp", "oci"] }, "2026-11-29");
+  assert.deepEqual(a.current.map((c) => c.id), b.current.map((c) => c.id));
+});

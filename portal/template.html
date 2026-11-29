@@ -292,6 +292,7 @@ fieldset{border:0;margin:0;padding:0;display:grid;gap:8px}
     <div class="label" id="d-posture">—</div>
     <div class="sub" id="d-sub"></div>
   </div>
+  <div class="wrap" id="d-notes" style="display:grid;gap:10px;justify-items:center;padding-bottom:20px"></div>
   <div class="wrap" style="display:grid;gap:20px;padding-bottom:56px">
     <div class="buckets" id="d-buckets"></div>
     <div class="stats" id="d-stats"></div>
@@ -314,8 +315,8 @@ fieldset{border:0;margin:0;padding:0;display:grid;gap:8px}
   <h2 class="h2" style="text-align:center">Bank profile.</h2>
   <form class="form" id="setupform" novalidate>
     <div class="field"><label for="s-name">Bank name</label><input class="input" id="s-name" required maxlength="120" autocomplete="organization"></div>
-    <fieldset class="field"><legend>Bank type</legend><div class="opts" id="s-type"></div><span class="hint">Other bank types arrive as overlays in a later release.</span></fieldset>
-    <fieldset class="field"><legend>Clouds in use</legend><div class="opts" id="s-clouds"></div><span class="hint">Azure, Google Cloud and Oracle Cloud checks arrive in a later release.</span></fieldset>
+    <fieldset class="field"><legend>Bank type</legend><div class="opts" id="s-type"></div><span class="hint">Scheduled commercial banks have their own clause set. Other bank types are assessed against that baseline until their RBI directions are added, and the dashboard says so.</span></fieldset>
+    <fieldset class="field"><legend>Clouds in use</legend><div class="opts" id="s-clouds"></div><span class="hint">Automated checks exist for AWS today. For other clouds, import a results file in the same format or record evidence and self-assessments.</span></fieldset>
     <fieldset class="field"><legend>Data held in the cloud</legend><div class="opts" id="s-flags"></div></fieldset>
     <fieldset class="field"><legend>SEBI-regulated activities</legend><div class="opts" id="s-acts"></div><span class="hint">Tick if the bank or a subsidiary is a SEBI-regulated entity (for example a depository participant or broker).</span></fieldset>
     <div id="s-msg" role="alert"></div>
@@ -509,7 +510,7 @@ function compute(){
     return {...c,area:AREAS[c.domain],scan,items,status:st,self:selfAns||null,selfDoc,bucket:P.bucket(c,st,selfAns),failCount:scan?scan.failCount:0,clauses:c.applicable}};
   const cur=sc.current.map(row), up=sc.upcoming.map(row);
   const gaps=P.rankGaps(cur.filter(r=>r.bucket));
-  return {today,sc,cur,up,gaps,scans,latest:scans[0],sampleOnly:scans.length>0&&real.length===0};
+  return {today,sc,cur,up,gaps,scans,latest:scans[0],sampleOnly:scans.length>0&&real.length===0,provisional:sc.provisional};
 }
 
 /* ---------- routing ---------- */
@@ -550,6 +551,11 @@ function renderDashboard(M){
   const cls={"High risk":"high","Medium risk":"medium","Low risk":"low","No open gaps":"none"}[label];
   $("d-posture").textContent=label;$("d-posture").className="label "+cls;
   $("d-bank").textContent=S.profile.bank_name;
+  const notes=[];
+  if(M.provisional)notes.push(`${BT[S.profile.bank_type]}: assessed against the scheduled commercial bank baseline. RBI directions specific to this bank type are not yet in the register, so some controls may differ. Treat this as provisional.`);
+  const other=S.profile.clouds.filter(c=>c!=="aws");
+  if(other.length)notes.push(`${other.map(c=>CLOUDS[c]).join(", ")}: automated checks are not built yet. Import results in the same file format, or record evidence and self-assessments for these clouds.`);
+  $("d-notes").innerHTML=notes.map(n=>`<div class="notice" role="note">${esc(n)}</div>`).join("");
   $("d-sample").hidden=!M.sampleOnly;
   $("d-sub").textContent=(M.latest?`Last scan ${fmtIST(M.latest.imported_at)}`:"No scan imported yet")+` · Assessed against ${M.cur.length} controls in force · ${fmtDate(M.today)}`;
   const count=b=>M.cur.filter(r=>r.bucket===b).length;
@@ -584,8 +590,8 @@ function renderSetup(){
   if(document.activeElement&&$("setupform").contains(document.activeElement))return;
   $("s-name").value=p.bank_name||"";
   const opts=(el,name,type,map,sel,enabled)=>$(el).innerHTML=Object.entries(map).map(([k,l])=>{const dis=enabled&&!enabled.includes(k);return `<label class="opt${dis?" dis":""}"><input type="${type}" name="${name}" value="${k}"${(sel||[]).includes(k)?" checked":""}${dis?" disabled":""}>${esc(l)}${dis?' <span class="note">later</span>':""}</label>`}).join("");
-  opts("s-type","btype","radio",BT,[p.bank_type],["scb"]);
-  opts("s-clouds","clouds","checkbox",CLOUDS,p.clouds,["aws"]);
+  opts("s-type","btype","radio",BT,[p.bank_type]);
+  opts("s-clouds","clouds","checkbox",CLOUDS,p.clouds);
   opts("s-flags","flags","checkbox",FLAGS,p.flags);
   opts("s-acts","acts","checkbox",ACTS,p.activities);
   $("s-cancel").hidden=!S.profile;

@@ -168,3 +168,22 @@ test("no compliance claims in rendered text", async () => {
   assert.equal(text.includes("ensures compliance"), false);
   await ctx.close();
 });
+
+test("any bank type and cloud can be chosen; provisional baseline is explained", async () => {
+  const { page, ctx, errors } = await open();
+  await page.click('a.btn[href="#setup"]');
+  await page.fill("#s-name", "Co-op Bank");
+  assert.equal(await page.isDisabled('input[name="btype"][value="ucb"]'), false);
+  for (const c of ["azure", "gcp", "oci"]) assert.equal(await page.isDisabled(`input[name="clouds"][value="${c}"]`), false);
+  await page.check('input[name="btype"][value="ucb"]');
+  await page.uncheck('input[name="clouds"][value="aws"]');
+  await page.check('input[name="clouds"][value="azure"]');
+  await page.check('input[name="clouds"][value="oci"]');
+  await page.click("#s-save");
+  await page.waitForTimeout(200);
+  const notice = await page.textContent("#d-notes");
+  assert.ok(notice.includes("Urban co-operative bank") && notice.includes("scheduled commercial bank baseline"), notice);
+  assert.ok(notice.includes("Azure") && notice.includes("Oracle Cloud"), notice);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
