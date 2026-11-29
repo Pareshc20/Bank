@@ -139,3 +139,39 @@ def test_runner_always_uses_dryrun(custodian_env, tmp_path, monkeypatch):
     for c in calls:
         assert "--dryrun" in c and c[c.index("--cache-period") + 1] == "0" and "-p" in c
     assert {c[c.index("-r") + 1] for c in calls} == {"ap-south-1", "ap-south-2", "us-east-1"}
+
+
+def test_corrupt_json_output_is_one_error_record_and_continues(custodian_env, tmp_path, monkeypatch):
+    def fake(cmd, **kw):
+        region = cmd[cmd.index("-r") + 1]
+        out = Path(cmd[cmd.index("-s") + 1]) / EBS
+        out.mkdir(parents=True)
+        (out / "resources.json").write_text("[{trunc" if region == "ap-south-1" else "[]")
+        (out / "metadata.json").write_text("{}")
+        return subprocess.CompletedProcess(cmd, 0, "", "")
+
+    monkeypatch.setattr(cr.subprocess, "run", fake)
+    recs, _ = go(make_repo(), custodian_env, tmp_path, ("ap-south-1", "ap-south-2"))
+    by = {r.region: r for r in recs}
+    assert len(recs) == 2
+    assert by["ap-south-1"].result == "error" and "not valid JSON" in by["ap-south-1"].note
+    assert by["ap-south-2"].result == "pass"
+
+
+def test_corrupt_metadata_json_is_error(custodian_env, tmp_path, monkeypatch):
+    def fake(cmd, **kw):
+        out = Path(cmd[cmd.index("-s") + 1]) / EBS
+        out.mkdir(parents=True)
+        (out / "resources.json").write_text("[]")
+        (out / "metadata.json").write_text("{")
+        return subprocess.CompletedProcess(cmd, 0, "", "")
+
+    monkeypatch.setattr(cr.subprocess, "run", fake)
+    recs, _ = go(make_repo(), custodian_env, tmp_path)
+    assert [r.result for r in recs] == ["error"]
+
+
+@pytest.mark.parametrize("marker", ["ExpiredToken", "InvalidClientTokenId", "AuthFailure", "OptInRequired"])
+def test_credential_and_opt_in_errors_are_denials(marker):
+    assert marker in cr.DENIAL_MARKERS
+    assert cr._first_denial(f"ok\nAn error occurred ({marker}) when calling DescribeVolumes\n")

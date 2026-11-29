@@ -92,22 +92,60 @@ def _star(v) -> bool:
     return v == "*" or v == ["*"]
 
 
+# Global services whose actions may be exempted (NotAction) from a region-deny SCP: control-plane services
+# that only answer in us-east-1. Data services (kms, s3, ec2, ...) are deliberately absent.
+GLOBAL_SERVICES = frozenset({"iam", "organizations", "route53", "cloudfront", "sts", "support", "budgets", "waf",
+                             "health", "trustedadvisor", "account", "ce", "globalaccelerator"})
+# Condition operators that only narrow who the deny applies to (exempt principals).
+PRINCIPAL_OPERATORS = frozenset({"ArnNotLike", "ArnNotEquals", "StringNotLike"})
+
+
+def _as_list(v) -> list:
+    return [v] if isinstance(v, str) else list(v or [])
+
+
+def _global_only(not_action) -> bool:
+    entries = _as_list(not_action)
+    return bool(entries) and all(isinstance(a, str) and a.split(":", 1)[0].lower() in GLOBAL_SERVICES
+                                 and ":" in a for a in entries)
+
+
+def _principal_key(key: str) -> bool:
+    k = key.lower()
+    return k == "aws:principalarn" or k.startswith("aws:principaltag/")
+
+
+def _region_condition(cond: dict) -> list[str] | None:
+    """The allowed regions if the condition is a region deny plus only principal exemptions, else None."""
+    allowed = None
+    for op, keys in cond.items():
+        if not isinstance(keys, dict):
+            return None
+        base = op[:-len("IfExists")] if op.endswith("IfExists") else op
+        for key, value in keys.items():
+            if key.lower() == "aws:requestedregion" and base == "StringNotEquals" and allowed is None:
+                allowed = _as_list(value)
+            elif base in PRINCIPAL_OPERATORS and _principal_key(key):
+                continue
+            else:
+                return None
+    return allowed
+
+
 def _denies_outside_india(content: dict) -> bool:
-    """A Deny on every resource and (all actions, or all but exempt NotAction) unless the region is Indian."""
+    """A Deny on every resource and (all actions, or all but global-service NotAction) unless the region is
+    Indian; principal exemptions (ArnNotLike/ArnNotEquals/StringNotLike on aws:PrincipalArn or
+    aws:PrincipalTag/*) are allowed alongside the region condition."""
     stmts = content.get("Statement", [])
     for s in stmts if isinstance(stmts, list) else [stmts]:
         if s.get("Effect") != "Deny" or not _star(s.get("Resource")):
             continue
-        if not (_star(s.get("Action")) or "NotAction" in s):
+        if "NotAction" in s:
+            if "Action" in s or not _global_only(s["NotAction"]):
+                continue
+        elif not _star(s.get("Action")):
             continue
-        cond = s.get("Condition") or {}
-        if len(cond) != 1:
-            continue
-        (op, keys), = cond.items()
-        if not op.startswith("StringNotEquals") or set(keys) != {"aws:RequestedRegion"}:
-            continue
-        allowed = keys["aws:RequestedRegion"]
-        allowed = [allowed] if isinstance(allowed, str) else list(allowed)
+        allowed = _region_condition(s.get("Condition") or {})
         if allowed and all(a in INDIAN_REGIONS for a in allowed):
             return True
     return False
@@ -277,21 +315,28 @@ def _securityhub(session, region, ctx):
     findings = [f for page in hub.get_paginator("get_findings").paginate(Filters=filters) for f in page["Findings"]
                 if f.get("RecordState", "ACTIVE") == "ACTIVE"]
     if not findings:
-        return [ctx.rec("supporting", region, note="no active CIS findings", raw={"findings": []})]
+        return [ctx.rec("supporting", region, note="no legacy CIS v1.2 findings found (consolidated control "
+                        "findings not yet supported)", raw={"findings": []})]
     out = []
     for f in findings:
         res = (f.get("Resources") or [{}])[0]
         rid, rtype = res.get("Id"), res.get("Type")
         item = _config_item(session, region, rtype, rid) if rid else None
         status = (f.get("Compliance") or {}).get("Status")
-        extra, result, note = {}, "supporting", f"finding {f.get('Id')}: no AWS Config configuration item stored"
+        extra = {}
         if item is not None:
             uri, sha = ctx.store.put_raw(_json(item), "json")
             extra = dict(config_snapshot_uri=uri, config_snapshot_sha256=sha)
-            if status in ("PASSED", "FAILED"):
-                result, note = ("pass" if status == "PASSED" else "fail"), f"finding {f.get('Id')}: {status}"
-            else:
-                note = f"finding {f.get('Id')}: compliance status {status}"
+        # A FAILED finding fails with or without a config snapshot; only a pass needs the snapshot
+        # (a native finding cannot close a control without one). Other statuses only support.
+        if status == "FAILED":
+            result, note = "fail", f"finding {f.get('Id')}: FAILED"
+        elif status == "PASSED" and item is not None:
+            result, note = "pass", f"finding {f.get('Id')}: PASSED"
+        elif status == "PASSED":
+            result, note = "supporting", f"finding {f.get('Id')}: PASSED but no AWS Config configuration item stored"
+        else:
+            result, note = "supporting", f"finding {f.get('Id')}: compliance status {status}"
         out.append(ctx.rec(result, region, rid, note=note, raw=f, **extra))
     return out
 

@@ -200,11 +200,46 @@ def test_securityhub_not_enabled(session, store):
     assert r[0].note == "securityhub not enabled"
 
 
-def test_native_finding_without_config_item_is_supporting(aws, session, store):
+def test_native_failed_finding_without_config_item_is_fail(aws, session, store):
+    """R1: a FAILED finding fails with or without a config snapshot."""
     _hub(aws, _finding("arn:aws:s3:::no-such-bucket", "AwsS3Bucket", "FAILED"))
+    r = run("securityhub-findings", "CTL-VUL-001", session, store)
+    assert [x.result for x in r] == ["fail"]
+    assert r[0].raw_artefact_uri and not r[0].config_snapshot_uri
+
+
+def test_native_passed_finding_without_config_item_is_supporting(aws, session, store):
+    _hub(aws, _finding("arn:aws:s3:::no-such-bucket", "AwsS3Bucket", "PASSED"))
     r = run("securityhub-findings", "CTL-VUL-001", session, store)
     assert [x.result for x in r] == ["supporting"]
     assert r[0].raw_artefact_uri and not r[0].config_snapshot_uri
+
+
+def test_native_unknown_status_without_config_item_is_supporting(aws, session, store):
+    _hub(aws, _finding("arn:aws:s3:::no-such-bucket", "AwsS3Bucket", "WARNING"))
+    assert [x.result for x in run("securityhub-findings", "CTL-VUL-001", session, store)] == ["supporting"]
+
+
+def test_mixed_passed_with_config_and_failed_account_finding_fails_control(aws, session, store):
+    from datetime import datetime, timezone
+
+    from bccm.status import _status
+    aws("s3").create_bucket(Bucket="real-bkt", CreateBucketConfiguration={"LocationConstraint": "ap-south-1"})
+    hub = aws("securityhub")
+    hub.enable_security_hub()
+    hub.batch_import_findings(Findings=[
+        _finding("arn:aws:s3:::real-bkt", "AwsS3Bucket", "PASSED", fid="f1"),
+        _finding(f"AWS::::Account:{ACCT}", "AwsAccount", "FAILED", fid="f2")])
+    r = run("securityhub-findings", "CTL-VUL-001", session, store)
+    assert sorted(x.result for x in r) == ["fail", "pass"]
+    assert _status("automatable", "daily", r, datetime.now(timezone.utc)) == "fail"
+
+
+def test_securityhub_no_findings_note_is_not_good_news(aws, session, store):
+    aws("securityhub").enable_security_hub()
+    r = run("securityhub-findings", "CTL-VUL-001", session, store)
+    assert [x.result for x in r] == ["supporting"]
+    assert r[0].note == "no legacy CIS v1.2 findings found (consolidated control findings not yet supported)"
 
 
 def test_native_finding_with_config_item_can_pass(aws, session, store):
@@ -293,3 +328,44 @@ def test_one_region_failing_does_not_stop_other_regions(session, store):
     recs = COLLECTORS["config-recorder-status"](s, ACCT, "CTL-LOG-001", store, RUN,
                                                 regions=("ap-south-1", "ap-south-2"))
     assert {(r.region, r.result) for r in recs} == {("ap-south-1", "error"), ("ap-south-2", "not_assessed")}
+
+
+# ---- SCP matcher: principal exemptions and NotAction allowlist
+def _guard(aws, session, store, stmt):
+    org, root, acct = _org(aws)
+    org.attach_policy(PolicyId=_scp_doc(org, stmt), TargetId=root)
+    return [x.result for x in COLLECTORS["org-region-guardrail"](session, acct, "CTL-DL-002", store, RUN)]
+
+
+DOC_NOTACTION = ["account:*", "budgets:*", "ce:*", "cloudfront:*", "globalaccelerator:*", "health:*", "iam:*",
+                 "organizations:*", "route53:*", "sts:*", "support:*", "trustedadvisor:*", "waf:*"]
+
+
+def test_org_guardrail_documented_region_deny_with_principal_exemption_passes(aws, session, store):
+    # AWS's documented "deny access outside requested regions" SCP shape: NotAction of global services,
+    # StringNotEquals aws:RequestedRegion and an ArnNotLike aws:PrincipalARN exemption.
+    stmt = {"Sid": "DenyAllOutsideIndia", "Effect": "Deny", "NotAction": DOC_NOTACTION, "Resource": "*",
+            "Condition": {"StringNotEquals": {"aws:RequestedRegion": ["ap-south-1", "ap-south-2"]},
+                          "ArnNotLike": {"aws:PrincipalARN": ["arn:aws:iam::*:role/BreakGlass"]}}}
+    assert _guard(aws, session, store, stmt) == ["pass"]
+
+
+def test_org_guardrail_principal_tag_exemption_passes(aws, session, store):
+    stmt = {"Effect": "Deny", "Action": "*", "Resource": "*",
+            "Condition": {"StringNotEquals": {"aws:RequestedRegion": ["ap-south-1"]},
+                          "StringNotLike": {"aws:PrincipalTag/exempt": "yes"},
+                          "ArnNotEquals": {"aws:PrincipalArn": "arn:aws:iam::111122223333:role/x"}}}
+    assert _guard(aws, session, store, stmt) == ["pass"]
+
+
+@pytest.mark.parametrize("not_action", [["ec2:*"], ["iam:*", "kms:*"], ["s3:*"], ["iam:*", "ec2:DescribeRegions"]])
+def test_org_guardrail_notaction_outside_allowlist_fails(aws, session, store, not_action):
+    stmt = {"Effect": "Deny", "NotAction": not_action, "Resource": "*", "Condition": COND}
+    assert _guard(aws, session, store, stmt) == ["fail"]
+
+
+def test_org_guardrail_other_condition_fails(aws, session, store):
+    stmt = {"Effect": "Deny", "Action": "*", "Resource": "*",
+            "Condition": {"StringNotEquals": {"aws:RequestedRegion": ["ap-south-1"]},
+                          "StringEquals": {"aws:ResourceTag/env": "prod"}}}
+    assert _guard(aws, session, store, stmt) == ["fail"]

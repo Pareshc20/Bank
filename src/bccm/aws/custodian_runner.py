@@ -18,7 +18,8 @@ INDIAN_REGIONS = ("ap-south-1", "ap-south-2")
 GLOBAL_REGION = "us-east-1"
 # c7n filters swallow AccessDenied on per-resource calls, so an empty resources.json is not proof of a pass.
 DENIAL_MARKERS = ("AccessDenied", "UnauthorizedOperation", "AccessDeniedException",
-                  "is not authorized", "UnrecognizedClientException")
+                  "is not authorized", "UnrecognizedClientException", "ExpiredToken", "InvalidClientTokenId",
+                  "AuthFailure", "OptInRequired")
 FALLBACK_ID_KEYS = ("Arn", "arn", "ARN", "VolumeId", "InstanceId", "GroupId", "DBInstanceIdentifier",
                     "FileSystemId", "Name", "KeyId", "UserName", "id", "Id")
 
@@ -111,8 +112,12 @@ def run_custodian(repo: Repo, account: str, regions_enabled: tuple[str, ...], en
                 if proc.returncode != 0 or not res_f.is_file():
                     records.append(error(denial or _last_line(proc.stderr) or "custodian produced no output"))
                     continue
-                resources = json.loads(res_f.read_text(encoding="utf-8"))
-                metadata = json.loads(meta_f.read_text(encoding="utf-8")) if meta_f.is_file() else {}
+                try:
+                    resources = json.loads(res_f.read_text(encoding="utf-8"))
+                    metadata = json.loads(meta_f.read_text(encoding="utf-8")) if meta_f.is_file() else {}
+                except (json.JSONDecodeError, UnicodeDecodeError) as e:
+                    records.append(error(denial or f"custodian output is not valid JSON: {e}"))
+                    continue
                 raw = json.dumps({"resources": resources, "metadata": metadata}, sort_keys=True,
                                  separators=(",", ":")).encode()
                 uri, sha = store.put_raw(raw, "json")
