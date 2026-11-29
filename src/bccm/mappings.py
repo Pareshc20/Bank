@@ -6,15 +6,6 @@ from dataclasses import dataclass, field
 REGIONS = ("all", "india", "non-india", "global")
 COVERAGE = ("full", "partial", "none")
 
-# Placeholder until Task 5 replaces this with bccm.aws.collectors.COLLECTORS.
-COLLECTORS = (
-    "org-region-guardrail",
-    "trail-bucket-retention",
-    "securityhub-findings",
-    "config-recorder-status",
-    "macie-status",
-)
-
 
 @dataclass(frozen=True)
 class Mapping:
@@ -31,3 +22,12 @@ class Mapping:
 
     def regions_for_policy(self, name: str) -> str:
         return self.policy_regions.get(name, self.regions)
+
+
+def __getattr__(name: str):
+    # Lazy: bccm.aws.collectors imports the evidence model, which imports the loader, which imports this module.
+    if name == "COLLECTORS":
+        from .aws.collectors import COLLECTORS
+
+        return COLLECTORS
+    raise AttributeError(name)

@@ -1,0 +1,295 @@
+"""Native read-only collectors (Get/List/Describe calls only) for checks Cloud Custodian cannot express.
+
+Each collector has the signature (session, account, control_id, store, run_id, regions=None) and returns
+evidence records. A service that is off gives `not_assessed` ("<service> not enabled"); AccessDenied or any
+other API error gives `error`, never `pass`.
+"""
+from __future__ import annotations
+
+import json
+from datetime import datetime, timezone
+from typing import Callable
+
+from botocore.exceptions import BotoCoreError, ClientError
+
+from .. import __version__
+from ..evidence.model import EvidenceRecord
+from ..evidence.store import EvidenceStore
+from .custodian_runner import GLOBAL_REGION, INDIAN_REGIONS
+
+MIN_RETENTION_DAYS = 180
+CIS_GENERATOR_PREFIX = "arn:aws:securityhub:::ruleset/cis-aws-foundations-benchmark"
+# Security Hub resource type -> AWS Config resource type.
+CONFIG_TYPES = {
+    "AwsS3Bucket": "AWS::S3::Bucket", "AwsEc2Instance": "AWS::EC2::Instance", "AwsEc2Volume": "AWS::EC2::Volume",
+    "AwsEc2SecurityGroup": "AWS::EC2::SecurityGroup", "AwsEc2Vpc": "AWS::EC2::VPC",
+    "AwsIamUser": "AWS::IAM::User", "AwsIamRole": "AWS::IAM::Role", "AwsIamPolicy": "AWS::IAM::Policy",
+    "AwsIamGroup": "AWS::IAM::Group", "AwsKmsKey": "AWS::KMS::Key", "AwsCloudTrailTrail": "AWS::CloudTrail::Trail",
+    "AwsRdsDbInstance": "AWS::RDS::DBInstance", "AwsLambdaFunction": "AWS::Lambda::Function",
+}
+
+
+def _now() -> str:
+    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _json(obj) -> bytes:
+    return json.dumps(obj, sort_keys=True, separators=(",", ":"), default=str).encode()
+
+
+class _Ctx:
+    def __init__(self, name: str, account: str, control_id: str, store: EvidenceStore, run_id: str):
+        self.name, self.account, self.control_id, self.store, self.run_id = name, account, control_id, store, run_id
+
+    def rec(self, result: str, region: str | None, resource_id: str | None = None, note: str | None = None,
+            raw: object = None, **extra) -> EvidenceRecord:
+        art = {}
+        if raw is not None:
+            uri, sha = self.store.put_raw(_json(raw), "json")
+            art = dict(raw_artefact_uri=uri, raw_artefact_sha256=sha)
+        return EvidenceRecord(control_id=self.control_id, cloud="aws", account=self.account, region=region,
+                              resource_id=resource_id, result=result, checked_at=_now(),
+                              collector=f"bccm/{self.name}", module_version=__version__, policy_id=self.name,
+                              run_id=self.run_id, note=(note[:300] if note else None), **art, **extra)
+
+    def error(self, region: str | None, e: Exception, resource_id: str | None = None) -> EvidenceRecord:
+        code = e.response.get("Error", {}).get("Code", "ClientError") if isinstance(e, ClientError) else type(e).__name__
+        return self.rec("error", region, resource_id, note=f"{code}: {e}")
+
+
+def _code(e: ClientError) -> str:
+    return e.response.get("Error", {}).get("Code", "")
+
+
+def _indian_regions(session, regions) -> tuple[str, ...]:
+    if regions is not None:
+        return tuple(r for r in regions if r in INDIAN_REGIONS)
+    ec2 = session.client("ec2", region_name=GLOBAL_REGION)
+    enabled = {r["RegionName"] for r in ec2.describe_regions(AllRegions=False)["Regions"]}
+    return tuple(r for r in INDIAN_REGIONS if r in enabled)
+
+
+def _per_region(name: str, fn):
+    """Wrap a per-region check: resolve Indian regions, isolate each region's failure as an error record."""
+    def collector(session, account, control_id, store, run_id, regions=None):
+        ctx = _Ctx(name, account, control_id, store, run_id)
+        try:
+            todo = _indian_regions(session, regions)
+        except (ClientError, BotoCoreError) as e:
+            return [ctx.error(None, e)]
+        out: list[EvidenceRecord] = []
+        for region in todo:
+            try:
+                out.extend(fn(session, region, ctx))
+            except (ClientError, BotoCoreError) as e:
+                out.append(ctx.error(region, e))
+        return out
+    return collector
+
+
+# ---- org-region-guardrail (CTL-DL-002)
+def _denies_outside_india(content: dict) -> bool:
+    stmts = content.get("Statement", [])
+    for s in stmts if isinstance(stmts, list) else [stmts]:
+        if s.get("Effect") != "Deny":
+            continue
+        cond = (s.get("Condition") or {}).get("StringNotEquals") or (s.get("Condition") or {}).get("StringNotEqualsIgnoreCase") or {}
+        allowed = cond.get("aws:RequestedRegion")
+        if allowed is None:
+            continue
+        allowed = [allowed] if isinstance(allowed, str) else list(allowed)
+        if allowed and all(a in INDIAN_REGIONS for a in allowed):
+            return True
+    return False
+
+
+def org_region_guardrail(session, account, control_id, store, run_id, regions=None):
+    ctx = _Ctx("org-region-guardrail", account, control_id, store, run_id)
+    org = session.client("organizations", region_name=GLOBAL_REGION)
+    try:
+        # Ancestors of the account: the account, each parent OU, and the root.
+        chain, child = [account], account
+        while True:
+            parent = org.list_parents(ChildId=child)["Parents"][0]
+            chain.append(parent["Id"])
+            if parent["Type"] == "ROOT":
+                break
+            child = parent["Id"]
+        guard, seen = [], []
+        for p in org.get_paginator("list_policies").paginate(Filter="SERVICE_CONTROL_POLICY"):
+            for summary in p["Policies"]:
+                content = json.loads(org.describe_policy(PolicyId=summary["Id"])["Policy"]["Content"])
+                if not _denies_outside_india(content):
+                    continue
+                targets = [t["TargetId"] for pg in org.get_paginator("list_targets_for_policy").paginate(
+                    PolicyId=summary["Id"]) for t in pg["Targets"]]
+                seen.append({"policy": summary["Id"], "targets": targets})
+                if set(targets) & set(chain):
+                    guard.append(summary["Id"])
+    except ClientError as e:
+        if _code(e) in ("AccessDeniedException", "AWSOrganizationsNotInUseException"):
+            return [ctx.rec("not_assessed", GLOBAL_REGION, note="management-account access not available "
+                            f"({_code(e)})")]
+        return [ctx.error(GLOBAL_REGION, e)]
+    except BotoCoreError as e:
+        return [ctx.error(GLOBAL_REGION, e)]
+    raw = {"account_ancestors": chain, "region_guardrail_scps": seen}
+    if guard:
+        return [ctx.rec("pass", GLOBAL_REGION, note="SCP denying requests outside Indian regions is attached "
+                        "to the account's root or OU", raw=raw)]
+    return [ctx.rec("fail", GLOBAL_REGION, note="no SCP denying aws:RequestedRegion outside Indian regions "
+                    "is attached to the account's root or OU", raw=raw)]
+
+
+# ---- trail-bucket-retention (CTL-LOG-002)
+def _retention_ok(s3, bucket: str) -> tuple[bool, dict]:
+    detail: dict = {}
+    lock_days = 0
+    try:
+        rule = s3.get_object_lock_configuration(Bucket=bucket)["ObjectLockConfiguration"].get("Rule", {})
+        ret = rule.get("DefaultRetention", {})
+        lock_days = ret.get("Days", 0) or ret.get("Years", 0) * 365
+    except ClientError as e:
+        if _code(e) != "ObjectLockConfigurationNotFoundError":
+            raise
+    detail["object_lock_default_days"] = lock_days
+    short = []
+    try:
+        for rule in s3.get_bucket_lifecycle_configuration(Bucket=bucket).get("Rules", []):
+            days = (rule.get("Expiration") or {}).get("Days")
+            if rule.get("Status") == "Enabled" and days is not None and days < MIN_RETENTION_DAYS:
+                short.append({"id": rule.get("ID"), "expiration_days": days})
+    except ClientError as e:
+        if _code(e) != "NoSuchLifecycleConfiguration":
+            raise
+    detail["lifecycle_rules_expiring_under_180_days"] = short
+    return lock_days >= MIN_RETENTION_DAYS or not short, detail
+
+
+def trail_bucket_retention(session, account, control_id, store, run_id, regions=None):
+    ctx = _Ctx("trail-bucket-retention", account, control_id, store, run_id)
+    try:
+        todo = _indian_regions(session, regions)
+    except (ClientError, BotoCoreError) as e:
+        return [ctx.error(None, e)]
+    out: list[EvidenceRecord] = []
+    trails: dict[str, dict] = {}
+    for region in todo:
+        try:
+            for t in session.client("cloudtrail", region_name=region).describe_trails(
+                    includeShadowTrails=False)["trailList"]:
+                if t.get("IsMultiRegionTrail") and t.get("S3BucketName"):
+                    trails.setdefault(t["TrailARN"], t)
+        except (ClientError, BotoCoreError) as e:
+            out.append(ctx.error(region, e))
+    if not trails and not out:
+        return [ctx.rec("not_assessed", None, note="cloudtrail not enabled (no multi-region trail)")]
+    for arn, t in sorted(trails.items()):
+        bucket, home = t["S3BucketName"], t.get("HomeRegion")
+        try:
+            s3 = session.client("s3", region_name=GLOBAL_REGION)
+            loc = s3.get_bucket_location(Bucket=bucket).get("LocationConstraint") or "us-east-1"
+            if loc == "EU":
+                loc = "eu-west-1"
+            ok, detail = _retention_ok(session.client("s3", region_name=loc), bucket)
+            raw = {"trail": arn, "bucket": bucket, "bucket_region": loc, **detail}
+            if loc not in INDIAN_REGIONS:
+                out.append(ctx.rec("fail", home, arn, note=f"trail bucket is in {loc}, outside Indian regions", raw=raw))
+            elif ok:
+                out.append(ctx.rec("pass", home, arn, note="bucket in an Indian region; retention is at least "
+                                   f"{MIN_RETENTION_DAYS} days", raw=raw))
+            else:
+                out.append(ctx.rec("fail", home, arn, note=f"retention is under {MIN_RETENTION_DAYS} days", raw=raw))
+        except (ClientError, BotoCoreError) as e:
+            out.append(ctx.error(home, e, arn))
+    return out
+
+
+# ---- config-recorder-status (CTL-LOG-001)
+def _config(session, region, ctx):
+    cfg = session.client("config", region_name=region)
+    recorders = cfg.describe_configuration_recorders()["ConfigurationRecorders"]
+    if not recorders:
+        return [ctx.rec("not_assessed", region, note="config not enabled")]
+    status = cfg.describe_configuration_recorder_status()["ConfigurationRecordersStatus"]
+    raw = {"recorders": recorders, "status": status}
+    on = any(s.get("recording") for s in status)
+    if not on:
+        return [ctx.rec("not_assessed", region, note="config not enabled (recorder is stopped)", raw=raw)]
+    if any((r.get("recordingGroup") or {}).get("allSupported") for r in recorders):
+        return [ctx.rec("supporting", region, note="config recorder on and recording all supported resources",
+                        raw=raw)]
+    return [ctx.rec("supporting", region, note="config recorder on but not recording all resource types", raw=raw)]
+
+
+# ---- macie-status (CTL-DLC-001)
+def _macie(session, region, ctx):
+    try:
+        s = session.client("macie2", region_name=region).get_macie_session()
+    except ClientError as e:
+        if _code(e) == "ResourceNotFoundException" or (
+                _code(e) == "AccessDeniedException" and "not enabled" in str(e).lower()):
+            return [ctx.rec("not_assessed", region, note="macie not enabled")]
+        raise
+    raw = {k: s.get(k) for k in ("status", "findingPublishingFrequency", "createdAt", "updatedAt")}
+    if s.get("status") == "ENABLED":
+        return [ctx.rec("supporting", region, note="macie enabled", raw=raw)]
+    return [ctx.rec("not_assessed", region, note="macie not enabled", raw=raw)]
+
+
+# ---- securityhub-findings (CTL-VUL-001, CTL-INC-001)
+def _config_item(session, region, rtype, rid):
+    """The latest AWS Config configuration item for the resource, or None when there is none."""
+    ctype = CONFIG_TYPES.get(rtype)
+    if not ctype:
+        return None
+    short = rid.rsplit("/", 1)[-1] if rid.startswith("arn:") and ctype != "AWS::S3::Bucket" else rid
+    if rid.startswith("arn:") and ctype == "AWS::S3::Bucket":
+        short = rid.rsplit(":", 1)[-1]
+    try:
+        items = session.client("config", region_name=region).get_resource_config_history(
+            resourceType=ctype, resourceId=short, limit=1).get("configurationItems", [])
+    except (ClientError, BotoCoreError):
+        return None
+    return items[0] if items else None
+
+
+def _securityhub(session, region, ctx):
+    hub = session.client("securityhub", region_name=region)
+    try:
+        hub.describe_hub()
+    except ClientError as e:
+        if _code(e) in ("InvalidAccessException", "ResourceNotFoundException"):
+            return [ctx.rec("not_assessed", region, note="securityhub not enabled")]
+        raise
+    filters = {"RecordState": [{"Value": "ACTIVE", "Comparison": "EQUALS"}],
+               "GeneratorId": [{"Value": CIS_GENERATOR_PREFIX, "Comparison": "PREFIX"}]}
+    findings = [f for page in hub.get_paginator("get_findings").paginate(Filters=filters) for f in page["Findings"]
+                if f.get("RecordState", "ACTIVE") == "ACTIVE"]
+    if not findings:
+        return [ctx.rec("supporting", region, note="no active CIS findings", raw={"findings": []})]
+    out = []
+    for f in findings:
+        res = (f.get("Resources") or [{}])[0]
+        rid, rtype = res.get("Id"), res.get("Type")
+        item = _config_item(session, region, rtype, rid) if rid else None
+        status = (f.get("Compliance") or {}).get("Status")
+        extra, result, note = {}, "supporting", f"finding {f.get('Id')}: no AWS Config configuration item stored"
+        if item is not None:
+            uri, sha = ctx.store.put_raw(_json(item), "json")
+            extra = dict(config_snapshot_uri=uri, config_snapshot_sha256=sha)
+            if status in ("PASSED", "FAILED"):
+                result, note = ("pass" if status == "PASSED" else "fail"), f"finding {f.get('Id')}: {status}"
+            else:
+                note = f"finding {f.get('Id')}: compliance status {status}"
+        out.append(ctx.rec(result, region, rid, note=note, raw=f, **extra))
+    return out
+
+
+COLLECTORS: dict[str, Callable[..., list[EvidenceRecord]]] = {
+    "org-region-guardrail": org_region_guardrail,
+    "trail-bucket-retention": trail_bucket_retention,
+    "securityhub-findings": _per_region("securityhub-findings", _securityhub),
+    "config-recorder-status": _per_region("config-recorder-status", _config),
+    "macie-status": _per_region("macie-status", _macie),
+}

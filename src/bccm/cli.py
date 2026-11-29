@@ -200,3 +200,39 @@ def offering(ctx: click.Context, out: Path) -> None:
     repo = _load_valid_repo(ctx)
     write_offering(repo, out)
     click.echo(f"wrote {out}")
+
+
+@main.group()
+def collect() -> None:
+    """Collect evidence from a cloud account."""
+
+
+@collect.command("aws")
+@click.argument("profile", type=click.Path(exists=True, dir_okay=False, path_type=Path))
+@click.option("--store", "store_spec", required=True, help="Evidence store: a directory or s3://bucket/prefix.")
+@click.option("--role-name", default="bccm-readonly", show_default=True,
+              help="Read-only role to assume in each in-scope account.")
+@click.pass_context
+def collect_aws_cmd(ctx: click.Context, profile: Path, store_spec: str, role_name: str) -> None:
+    """Collect read-only AWS evidence for the in-scope accounts of PROFILE."""
+    from .aws.collect import collect_aws
+    from .evidence.store import open_store
+
+    repo = _load_valid_repo(ctx)
+    try:
+        prof = load_profile(profile)
+    except SchemaError as e:
+        click.echo(f"ERROR {e.path} -: {e.message}")
+        ctx.exit(1)
+    if "aws" not in prof.clouds:
+        click.echo("ERROR profile clouds does not include aws; nothing to collect")
+        ctx.exit(1)
+    if not prof.in_scope_accounts:
+        click.echo("ERROR profile has no in_scope_accounts; nothing to collect")
+        ctx.exit(1)
+    try:
+        meta = collect_aws(repo, prof, open_store(store_spec), role_name=role_name)
+    except (KeyError, ValueError, FileExistsError) as e:
+        click.echo(f"ERROR {e.args[0] if isinstance(e, KeyError) else e}")
+        ctx.exit(1)
+    click.echo(f"run {meta.run_id}: accounts={len(meta.accounts)} regions={','.join(meta.regions)}")
