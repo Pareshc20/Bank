@@ -159,3 +159,26 @@ def test_cli_commands_and_redacted_refused(mini, tmp_path):
         res = run.invoke(main, base + args + ["-o", str(tmp_path / "x.xlsx"), "--redacted"])
         assert res.exit_code == 1 and "redaction not available" in res.output
     assert not (tmp_path / "x.xlsx").exists()
+
+
+def test_gap_report_orders_all_statuses_and_next_actions(real, tmp_path):
+    repo, scoped = real
+    high = {a: sorted(x.control.id for x in scoped.current
+                      if x.control.severity == "high" and x.control.automation == a)
+            for a in ("automatable", "manual", "partial")}
+    fail_c, err_c, pass_c = high["automatable"][:3]
+    stale_c, inc_c = high["manual"][0], high["partial"][0]
+    recs = [rec(fail_c, "fail", resource="r1"), rec(err_c, "error"), rec(pass_c, "pass"),
+            att(stale_c, "2020-01-01T00:00:00Z"), rec(inc_c, "pass")]
+    sts = control_statuses(scoped, repo, recs, NOW)
+    out = tmp_path / "gap.xlsx"
+    write_gap_report(scoped, repo, sts, out)
+    body = [r for r in rows(out, "Gaps")[1:] if r[2] == "high"]
+    assert [r[0] for r in body[:4]] == [fail_c, err_c, stale_c, inc_c]
+    assert [r[3] for r in body[:4]] == ["fail", "error", "stale", "incomplete"]
+    assert [r[8] for r in body[:4]] == ["Remediate failing resources", "Fix collection error",
+                                       "Refresh attestation",
+                                       "Add missing automated or manual evidence"]
+    rest = body[4:]
+    assert rest and all(r[3] == "not_assessed" and r[8] == "Collect evidence" for r in rest)
+    assert pass_c not in [r[0] for r in body]

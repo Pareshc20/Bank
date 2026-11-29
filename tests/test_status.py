@@ -144,3 +144,13 @@ console.log(JSON.stringify(cases.map(([auto, freq, scan, a]) =>
             recs.append(att(cid, d + "T12:00:00Z"))
         got.append(status_of(scoped, repo, recs, cid))
     assert got == expected
+
+
+@pytest.mark.parametrize("newer", ["supporting", "not_assessed"])
+def test_newer_non_check_record_does_not_replace_older_fail(real, newer):
+    repo, scoped = real
+    c = auto_id(scoped)
+    old_fail = rec(c, "fail", run="20261127T000000Z", resource="r1")
+    newer_rec = rec(c, newer, run="20261129T000000Z", resource="r1")
+    assert status_of(scoped, repo, [old_fail, newer_rec], c) == "fail"
+    assert status_of(scoped, repo, [newer_rec, old_fail], c) == "fail"
